@@ -912,3 +912,31 @@ img{
 }
 .explore-menu { display: inline-block; }
 .explore-menu:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+
+#cart:not([hidden]), .quantity {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+#cart {
+  background: #fff3e5;
+  color: #42291f;
+  padding: 1.5rem;
+  justify-content: space-between;
+}
+.quantity { margin-top: 1rem; }
+.quantity button, #cart button {
+  cursor: pointer;
+  background: #683e29;
+  color: white;
+  border: none;
+  border-radius: 2rem;
+  min-width: 4rem;
+  padding: 1rem 1.4rem;
+}
+.quantity button:disabled { opacity: .5; cursor: default; }
+.quantity button:focus-visible, #cart button:focus-visible {
+  outline: 2px solid #683e29;
+  outline-offset: 2px;
+}
