@@ -940,3 +940,21 @@ img{
   outline: 2px solid #683e29;
   outline-offset: 2px;
 }
+#cart details {
+  width: 100%;
+  border-top: 1px solid #dbc5af;
+  padding-top: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+#cart summary { cursor: pointer; font-weight: 600; }
+#cart li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: .8rem;
+}
+#cart .cart-savings {
+  color: #236341;
+  font-weight: 600;
+  margin-top: 1rem;
+}
