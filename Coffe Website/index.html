@@ -159,22 +159,33 @@
                             <h4 class="section-subtitle"><i>Our Menu</i></h4>
                             <h2 class="section-title">Our Popular Menu</h2>
                             <p class="section-description">
-                                Our place designed by pro architecture with psychologist to build best place suit you.  Our place designed by pro architecture with psychologist to build best place suit you.
+                                Find your favourite coffee or tea and build your order.
                             </p>
                     </div>
 
                     <div class="menu-content">
                             <div class="menu-items">
+                                <div class="drink-tools" role="search" aria-label="Drink menu">
+                                    <input type="search" id="drink-search" aria-label="Search drinks" placeholder="Search drinks">
+                                    <select id="drink-category" aria-label="Drink category">
+                                        <option value="">All drinks</option>
+                                        <option>Coffee</option>
+                                        <option>Tea</option>
+                                    </select>
+                                    <button type="button" id="reset-menu">Reset</button>
+                                </div>
                                 <aside id="cart" aria-label="Shopping cart" hidden>
                                     <strong aria-live="polite"></strong>
                                     <button type="button" id="cart-action">Clear cart</button>
+                                    <button type="button" id="checkout">Checkout</button>
                                     <details>
                                         <summary>Order summary</summary>
                                         <ul aria-label="Drinks in cart"></ul>
                                         <p class="cart-savings"></p>
                                     </details>
                                 </aside>
-                                    <div class="menu-item flex">
+                                <p id="menu-results" role="status"></p>
+                                    <div class="menu-item flex" data-category="Coffee">
                                             <img src="images/menuImg1.png" alt="" class="menu-img">
 
                                             <div class="menuItem-details">
@@ -187,7 +198,7 @@
                                                     <span class="real-price">Rs.420</span>
                                             </div>
                                     </div>
-                                    <div class="menu-item flex">
+                                    <div class="menu-item flex" data-category="Tea">
                                             <img src="images/menuImg2.png" alt="" class="menu-img">
 
                                             <div class="menuItem-details">
@@ -200,7 +211,7 @@
                                                     <span class="real-price">Rs.75</span>
                                             </div>
                                     </div>
-                                    <div class="menu-item flex">
+                                    <div class="menu-item flex" data-category="Coffee">
                                             <img src="images/menuImg3.png" alt="" class="menu-img">
 
                                             <div class="menuItem-details">
@@ -213,7 +224,7 @@
                                                     <span class="real-price">Rs.750</span>
                                             </div>
                                     </div>
-                                    <div class="menu-item flex">
+                                    <div class="menu-item flex" data-category="Tea">
                                             <img src="images/menuImg4.png" alt="" class="menu-img">
 
                                             <div class="menuItem-details">
@@ -436,6 +447,23 @@
 
 <!-- JavaScript -->
     <script src="js/script.js"></script>
+    <dialog id="order" aria-labelledby="order-title">
+        <form>
+            <h2 id="order-title">Review your order</h2>
+            <p>Demo checkout only. No order is sent and no payment is taken.</p>
+            <ul aria-label="Order items"></ul>
+            <p class="cart-savings"></p>
+            <strong></strong>
+            <label>Pickup name
+                <input name="pickup" required maxlength="60" pattern=".*\S.*" autocomplete="given-name" autofocus>
+            </label>
+            <div>
+                <button type="button" id="close-order">Back to cart</button>
+                <button type="submit">Confirm demo order</button>
+            </div>
+        </form>
+    </dialog>
+    <script src="js/menu.js"></script>
     <script src="js/cart.js"></script>
 </body>
 </html>

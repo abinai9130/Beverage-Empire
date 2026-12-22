@@ -958,3 +958,51 @@ img{
   font-weight: 600;
   margin-top: 1rem;
 }
+
+.menu-items { align-content: start; }
+.menu-item[hidden] { display: none; }
+.drink-tools, #order form > div {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.drink-tools input, .drink-tools select, #order input {
+  padding: 1rem 1.3rem;
+  border: 1px solid #d3b9a3;
+  background: white;
+  color: #42291f;
+  border-radius: 1rem;
+  font: inherit;
+  min-width: 0;
+}
+.drink-tools input { flex: 1 1 18rem; }
+.drink-tools button, #order button {
+  padding: 1rem 1.4rem;
+  border-radius: 2rem;
+  border: 1px solid #d3b9a3;
+  background: #fff3e5;
+  color: #42291f;
+  cursor: pointer;
+}
+#menu-results { color: #fff3e5; }
+#cart #cart-action { background: transparent; color: #683e29; text-decoration: underline; }
+#order {
+  margin: auto;
+  width: min(46rem, 92vw);
+  padding: 2.5rem;
+  border: 0;
+  border-radius: 1.6rem;
+  background: #fffaf4;
+  color: #42291f;
+  overflow-wrap: anywhere;
+}
+#order::backdrop { background: rgb(22 13 7 / 70%); }
+#order form { display: grid; gap: 1.5rem; }
+#order ul { border-block: 1px solid #d3b9a3; padding-block: 1rem; }
+#order li { display: flex; justify-content: space-between; gap: 1rem; padding-block: .4rem; }
+#order .cart-savings { color: #236341; }
+#order strong { font-size: 2rem; }
+#order input { display: block; width: 100%; margin-top: .6rem; }
+#order button[type=submit] { background: #683e29; color: white; }
+.drink-tools :focus-visible, #order :focus-visible { outline: 3px solid #cd844a; outline-offset: 2px; }

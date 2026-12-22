@@ -4,6 +4,11 @@
   const action = cart.querySelector('#cart-action');
   const details = cart.querySelector('details');
   const money = amount => '₹' + amount.toLocaleString('en-IN');
+  const checkout = cart.querySelector('#checkout');
+  const order = document.querySelector('#order');
+  const form = order.querySelector('form');
+  const pickup = form.elements.pickup;
+  const closeOrder = order.querySelector('#close-order');
   let cleared;
   let saved;
   try {
@@ -71,7 +76,12 @@
       quantities[drink.name] = drink.count;
     }
     cart.hidden = !units && !cleared;
-    details.hidden = !units;
+    checkout.hidden = details.hidden = !units;
+    if (units) {
+      order.querySelector('ul').replaceChildren(...rows.map(row => row.cloneNode(true)));
+      order.querySelector('strong').textContent = 'Total ' + money(total);
+      order.querySelector('.cart-savings').textContent = 'You save ' + money(savings);
+    }
     details.querySelector('ul').replaceChildren(...rows);
     details.querySelector('.cart-savings').textContent = 'You save ' + money(savings);
     action.textContent = cleared ? 'Undo clear' : 'Clear cart';
@@ -83,6 +93,28 @@
       // Keep in-memory quantities.
     }
   }
+  checkout.onclick = () => {
+    order.querySelector('h2').textContent = 'Review your order';
+    closeOrder.textContent = 'Back to cart';
+    pickup.parentElement.hidden = form.querySelector('[type=submit]').hidden = false;
+    order.showModal();
+  };
+  closeOrder.onclick = () => order.close();
+  order.onclose = () => {
+    form.reset();
+    if (cart.hidden) document.querySelector('#drink-search').focus();
+  };
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (cart.hidden || !pickup.value.trim()) return;
+    order.querySelector('h2').textContent = 'Demo order confirmed for ' + pickup.value.trim();
+    pickup.parentElement.hidden = form.querySelector('[type=submit]').hidden = true;
+    closeOrder.textContent = 'Done';
+    drinks.forEach(drink => drink.count = 0);
+    render();
+    closeOrder.focus();
+  };
+
   action.onclick = () => {
     if (cleared) {
       drinks.forEach((drink, index) => drink.count = cleared[index]);
