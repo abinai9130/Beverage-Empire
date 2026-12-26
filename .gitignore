@@ -1,0 +1,21 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+!.env.sample
+*.key
+*.p12
+*.pfx
+
+# Local logs, editors and OS files
+*.log
+*.swp
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# JavaScript dependencies and caches
+node_modules/
+.npm/
+.parcel-cache/
