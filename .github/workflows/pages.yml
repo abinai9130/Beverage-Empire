@@ -1,0 +1,45 @@
+name: Deploy Beverage Empire to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "index1.html"
+      - "style.css"
+      - "valid.js"
+      - "bg_img.jpg"
+      - "home.html"
+      - "Coffe Website/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Stage static site files
+        run: |
+          mkdir -p _site
+          cp index.html index1.html style.css valid.js bg_img.jpg home.html _site/
+          cp -r "Coffe Website" _site/
+          rm -f "_site/Coffe Website/Preview.png"
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5
