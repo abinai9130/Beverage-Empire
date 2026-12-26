@@ -19,8 +19,8 @@
 
   const drinks = Array.from(document.querySelectorAll('.menu-item'), item => {
     const name = item.querySelector('.menuItem-topic').textContent.trim();
-    const price = Number(item.querySelector('.discount-price').textContent.replace('Rs.', ''));
-    const regularPrice = Number(item.querySelector('.real-price').textContent.replace('Rs.', ''));
+    const price = Number(item.querySelector('.discount-price').textContent.replace(/^(Rs\.|₹)\s*/, '').replace(/,/g, ''));
+    const regularPrice = Number(item.querySelector('.real-price').textContent.replace(/^(Rs\.|₹)\s*/, '').replace(/,/g, ''));
     const quantity = saved?.[name];
     const drink = {
       name, price, regularPrice,

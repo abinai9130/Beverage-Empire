@@ -1,41 +1,58 @@
-	//Validtion Code For Inputs
+// Client-side validation for demo login form
+const form = document.forms['form'];
+const email = form['email'];
+const password = form['password'];
+const emailError = document.getElementById('email_error');
+const passError = document.getElementById('pass_error');
 
-var email = document.forms['form']['email'];
-var password = document.forms['form']['password'];
+let submitted = false;
 
-var email_error = document.getElementById('email_error');
-var pass_error = document.getElementById('pass_error');
+function isValidEmailOrPhone(value) {
+	const trimmed = value.trim();
+	const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+	const phonePattern = /^\+?\d[\d\s-]{8,14}\d$/;
+	return emailPattern.test(trimmed) || phonePattern.test(trimmed);
+}
 
-email.addEventListener('textInput', email_Verify);
-password.addEventListener('textInput', pass_Verify);
+function isValidPassword(value) {
+	return value.trim().length >= 6;
+}
 
-function validated(){
-	if (email.value.length < 9) {
-		email.style.border = "1px solid red";
-		email_error.style.display = "block";
+function setFieldState(input, errorEl, valid) {
+	input.style.border = valid ? '1px solid silver' : '1px solid #C62828';
+	input.setAttribute('aria-invalid', String(!valid));
+	errorEl.style.display = valid ? 'none' : 'block';
+	return valid;
+}
+
+function validateAll() {
+	const emailOk = setFieldState(email, emailError, isValidEmailOrPhone(email.value));
+	const passOk = setFieldState(password, passError, isValidPassword(password.value));
+	if (!emailOk) {
 		email.focus();
-		return false;
-	}
-	if (password.value.length < 6) {
-		password.style.border = "1px solid red";
-		pass_error.style.display = "block";
+	} else if (!passOk) {
 		password.focus();
-		return false;
 	}
-
-}
-function email_Verify(){
-	if (email.value.length >= 8) {
-		email.style.border = "1px solid silver";
-		email_error.style.display = "none";
-		return true;
-	}
-}
-function pass_Verify(){
-	if (password.value.length >= 5) {
-		password.style.border = "1px solid silver";
-		pass_error.style.display = "none";
-		return true;
-	}
+	return emailOk && passOk;
 }
 
+email.addEventListener('input', () => {
+	if (submitted || isValidEmailOrPhone(email.value)) {
+		setFieldState(email, emailError, isValidEmailOrPhone(email.value));
+	}
+});
+
+password.addEventListener('input', () => {
+	if (submitted || isValidPassword(password.value)) {
+		setFieldState(password, passError, isValidPassword(password.value));
+	}
+});
+
+form.addEventListener('submit', (event) => {
+	event.preventDefault();
+	submitted = true;
+	if (!validateAll()) return;
+
+	// Navigate directly without placing the password in the URL query string
+	window.location.href = form.getAttribute('action');
+});

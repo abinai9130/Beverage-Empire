@@ -4,6 +4,7 @@
 html{
     font-size: 62.5%; /* 1rem = 10px */
     scroll-behavior: smooth;
+    scroll-padding-top: 7rem;
 }
 :root{
 /* Font Sizes & Family */
@@ -251,9 +252,11 @@ img{
     display: none;
   }
   .navClose-btn,
-  .navOpen-btn,
-  .media-icons{
+  .navOpen-btn{
   display: block;
+}
+  .media-icons{
+  display: flex;
 }
   .nav .menu-content{
     position: fixed;
@@ -332,6 +335,7 @@ img{
 
 /* swiper button */
 .swiper-navBtn{
+  z-index: 30;
   height: 5rem;
   width: 5rem;
   color: var(--white-color);
@@ -376,7 +380,7 @@ img{
   position: absolute;
   top: 50%;
   left: 50%;
-  z-index: var(--z-fixed);
+  z-index: 20;
   transform: translate(-50%, -50%);
   display: grid;
   justify-items: center;
@@ -481,8 +485,8 @@ img{
 .menu{
   background-color: var(--section-bg);
 }
-.section-title,
-.section-description{
+.menu .section-title,
+.menu .section-description{
   color: var(--white-color);
 }
 .menu .menu-content{
@@ -706,7 +710,8 @@ img{
   grid-template-columns: repeat(3,1fr);
   justify-items: end;
 }
-.footer-links{
+.footer-links,
+.footer-list{
   display: grid;
   row-gap: 1rem;
   font-weight: var(--font-medium);
@@ -728,7 +733,7 @@ img{
   margin-top: 3rem;
   font-size: var(--small-font);
   border-top: 2px solid var(--text-color-light);
-  color: rgba(255, 255, 255, 0.8);;
+  color: rgba(255, 255, 255, 0.8);
 }
 
 
@@ -901,10 +906,9 @@ img{
   .menuItem-des{
     text-align: center;
 }
-  .newsletter-input {
+  .newletter-input {
     padding: 0 11rem 0 2rem;
-
-}
+  }
   .newsletter-button {
     padding: 1.4rem 2rem;
 
@@ -1006,3 +1010,7 @@ img{
 #order input { display: block; width: 100%; margin-top: .6rem; }
 #order button[type=submit] { background: #683e29; color: white; }
 .drink-tools :focus-visible, #order :focus-visible { outline: 3px solid #cd844a; outline-offset: 2px; }
+
+#newsletter-status { text-align: center; font-size: var(--small-font); color: #236341; min-height: 2rem; }
+#newsletter-status.is-error { color: #b42318; }
+.navOpen-btn, .navClose-btn { background: none; border: none; padding: 0; line-height: 1; }

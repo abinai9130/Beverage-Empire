@@ -2,22 +2,24 @@
 <html lang="en">
 <head>
 	<meta charset="UTF-8">
-	<title>Validated Login Form</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Beverage Empire — Login</title>
 	<link rel="stylesheet" href="style.css">
 </head>
 <body>
 	<div class="container">
 		<h1 class="label">User Login</h1>
-		<form class="login_form" action="index.html" method="post" name="form" onsubmit="return validated()">
-			<div class="font">Email or Phone</div>
-			<input autocomplete="off" type="text" name="email">
-			<div id="email_error">Please fill up your Email or Phone</div>
-			<div class="font font2">Password</div>
-			<input type="password" name="password">
-			<div id="pass_error">Please fill up your Password</div>
+		<p class="demo-note">Demo login only — enter a valid email or 10-digit phone and a 6+ character password to continue.</p>
+		<form class="login_form" action="Coffe%20Website/index.html" method="get" name="form" novalidate>
+			<label class="font" for="email">Email or Phone</label>
+			<input autocomplete="username" id="email" type="text" name="email" aria-describedby="email_error">
+			<div id="email_error" role="alert">Please enter a valid email address or phone number</div>
+			<label class="font font2" for="password">Password</label>
+			<input autocomplete="current-password" id="password" type="password" name="password" aria-describedby="pass_error">
+			<div id="pass_error" role="alert">Password must be at least 6 characters</div>
 			<button type="submit">Login</button>
 		</form>
-	</div>	
+	</div>
 	<script src="valid.js"></script>
 </body>
 </html>
