@@ -115,7 +115,7 @@ function createDefaultPaymentAdapter(env = process.env) {
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
         const err = new Error(payload?.error?.description || 'Unable to verify payment with gateway.');
-        err.statusCode = 502;
+        err.statusCode = res.status === 401 ? 401 : 502;
         throw err;
       }
       return payload;
@@ -145,7 +145,7 @@ function createDefaultPaymentAdapter(env = process.env) {
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
         const err = new Error(payload?.error?.description || 'Payment gateway refund failed.');
-        err.statusCode = 502;
+        err.statusCode = res.status === 401 ? 401 : 502;
         throw err;
       }
       const check = validateRazorpayRefund({
@@ -753,25 +753,28 @@ function createApp({
 
         if (orderRef && orderSnap && orderSnap.exists) {
           const curr = orderSnap.data();
-          const nextState = eventType === 'refund.processed' ? 'completed' : 'failed';
-          tx.set(
-            orderRef,
-            {
-              refund: {
-                ...(curr.refund || {}),
-                refundId: refundEntity.id || curr.refund?.refundId || null,
-                status: refundEntity.status || (eventType === 'refund.processed' ? 'processed' : 'failed'),
-                state: nextState,
-                webhookUpdatedAt: now,
+          const alreadyCompleted = curr.refund?.state === 'completed' || curr.payment?.status === 'refunded';
+          if (!(eventType === 'refund.failed' && alreadyCompleted)) {
+            const nextState = eventType === 'refund.processed' ? 'completed' : 'failed';
+            tx.set(
+              orderRef,
+              {
+                refund: {
+                  ...(curr.refund || {}),
+                  refundId: refundEntity.id || curr.refund?.refundId || null,
+                  status: refundEntity.status || (eventType === 'refund.processed' ? 'processed' : 'failed'),
+                  state: nextState,
+                  webhookUpdatedAt: now,
+                },
+                payment:
+                  eventType === 'refund.processed'
+                    ? { ...(curr.payment || {}), status: 'refunded' }
+                    : curr.payment,
+                updatedAt: now,
               },
-              payment:
-                eventType === 'refund.processed'
-                  ? { ...(curr.payment || {}), status: 'refunded' }
-                  : curr.payment,
-              updatedAt: now,
-            },
-            { merge: true }
-          );
+              { merge: true }
+            );
+          }
         }
 
         if (intentRef && intentSnap && intentSnap.exists) {

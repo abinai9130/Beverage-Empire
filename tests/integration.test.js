@@ -722,6 +722,18 @@ describe('Concurrent refund safety and live Razorpay verification', () => {
     assert.equal((await dup.json()).duplicate, true);
     assert.equal((await db.collection('orders').doc(order.orderId).get()).data().refund.refundId, 'rfnd_real_1');
 
+    // A distinct late/out-of-order refund.failed event must NOT downgrade a completed refund.
+    const lateFail = await fetch(`${baseUrl}/api/webhooks/razorpay`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': sign(replayBody), 'x-razorpay-event-id': 'evt_late_fail_1' },
+      body: replayBody,
+    });
+    assert.equal(lateFail.status, 200);
+    const afterLateFail = (await db.collection('orders').doc(order.orderId).get()).data();
+    assert.equal(afterLateFail.refund.state, 'completed');
+    assert.equal(afterLateFail.refund.status, 'processed');
+    assert.equal(afterLateFail.payment.status, 'refunded');
+
     // payment.captured against REAL paymentIntent doc
     const capBody = JSON.stringify({
       event: 'payment.captured',
