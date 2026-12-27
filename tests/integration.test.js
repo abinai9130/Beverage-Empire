@@ -375,3 +375,263 @@ describe('Beverage Empire full-stack integration tests', () => {
     assert.equal(payData.amountPaise, 45000);
   });
 });
+
+describe('Concurrent refund safety and live Razorpay verification', () => {
+  const rzpSecret = 'rzp_live_test_secret';
+  const webhookSecret = 'whsec_test_secret';
+  let server;
+  let baseUrl;
+  let db;
+  let gatewayRefundCalls;
+  let shouldFailRefundOnce;
+  let fakePaymentRecord;
+
+  beforeEach(async () => {
+    db = createMemoryFirestore();
+    gatewayRefundCalls = 0;
+    shouldFailRefundOnce = false;
+    fakePaymentRecord = null;
+
+    const paymentAdapter = {
+      mode: 'razorpay',
+      razorpayKeyId: 'rzp_test_key',
+      webhookConfigured: true,
+      async createGatewayOrder({ amountInr }) {
+        return {
+          mode: 'razorpay',
+          gatewayOrderId: 'order_rzp_001',
+          amount: amountInr,
+          amountPaise: amountInr * 100,
+          currency: 'INR',
+          keyId: 'rzp_test_key',
+        };
+      },
+      verifyPayment: (args) => verifyRazorpaySignature({ ...args, secret: rzpSecret }),
+      async fetchPayment() {
+        return fakePaymentRecord;
+      },
+      async refundPayment({ paymentId, amountInr }) {
+        gatewayRefundCalls += 1;
+        await new Promise((r) => setTimeout(r, 40)); // Simulate slow Razorpay HTTP call
+        if (shouldFailRefundOnce) {
+          shouldFailRefundOnce = false;
+          const err = new Error('Gateway timeout');
+          err.statusCode = 502;
+          throw err;
+        }
+        return {
+          refundId: `rfnd_${gatewayRefundCalls}`,
+          status: 'processed',
+          provider: 'razorpay',
+          amount: amountInr,
+          amountPaise: amountInr * 100,
+        };
+      },
+      verifyWebhook({ rawBody, signature }) {
+        const expected = crypto.createHmac('sha256', webhookSecret).update(rawBody).digest('hex');
+        return expected === signature;
+      },
+    };
+
+    const app = createApp({
+      adminAuth: createFakeAuth(),
+      db,
+      databaseId: 'test-db',
+      adminEmail: 'admin@example.com',
+      paymentAdapter,
+      firebaseConfig: {
+        apiKey: 'test', authDomain: 'test.firebaseapp.com', projectId: 'test',
+        storageBucket: 'test', messagingSenderId: '1', appId: '1',
+      },
+      incrementValue: (n) => ({ __inc: n }),
+    });
+    server = http.createServer(app);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  afterEach(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  async function createCapturedRazorpayOrder() {
+    const init = await (await fetch(`${baseUrl}/api/payments/create-order`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: [{ productId: 'cappuccino', quantity: 1 }] }),
+    })).json();
+    const paymentId = 'pay_rzp_001';
+    const sig = crypto.createHmac('sha256', rzpSecret).update(`${init.gatewayOrderId}|${paymentId}`).digest('hex');
+    fakePaymentRecord = { id: paymentId, order_id: init.gatewayOrderId, amount: 50000, currency: 'INR', status: 'captured' };
+    return { gatewayOrderId: init.gatewayOrderId, paymentId, sig };
+  }
+
+  test('verifies captured Razorpay payment, rejects mismatch/uncaptured, and blocks replay & cross-user theft', async () => {
+    const { gatewayOrderId, paymentId, sig } = await createCapturedRazorpayOrder();
+
+    // Uncaptured payment rejected
+    fakePaymentRecord = { id: paymentId, order_id: gatewayOrderId, amount: 50000, currency: 'INR', status: 'authorized' };
+    const uncaptured = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_uncap_01' },
+      body: JSON.stringify({
+        pickupName: 'Alice', paymentMethod: 'razorpay', items: [{ productId: 'cappuccino', quantity: 1 }],
+        razorpayOrderId: gatewayOrderId, razorpayPaymentId: paymentId, razorpaySignature: sig,
+      }),
+    });
+    assert.equal(uncaptured.status, 400);
+
+    // Amount mismatch rejected
+    fakePaymentRecord = { id: paymentId, order_id: gatewayOrderId, amount: 100, currency: 'INR', status: 'captured' };
+    const mismatch = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_mismatch_01' },
+      body: JSON.stringify({
+        pickupName: 'Alice', paymentMethod: 'razorpay', items: [{ productId: 'cappuccino', quantity: 1 }],
+        razorpayOrderId: gatewayOrderId, razorpayPaymentId: paymentId, razorpaySignature: sig,
+      }),
+    });
+    assert.equal(mismatch.status, 400);
+
+    // Cross-user theft blocked
+    fakePaymentRecord = { id: paymentId, order_id: gatewayOrderId, amount: 50000, currency: 'INR', status: 'captured' };
+    const theft = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-b', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_theft_01' },
+      body: JSON.stringify({
+        pickupName: 'Bob', paymentMethod: 'razorpay', items: [{ productId: 'cappuccino', quantity: 1 }],
+        razorpayOrderId: gatewayOrderId, razorpayPaymentId: paymentId, razorpaySignature: sig,
+      }),
+    });
+    assert.equal(theft.status, 403);
+
+    // Valid captured payment succeeds
+    const ok = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_rzp_ok_01' },
+      body: JSON.stringify({
+        pickupName: 'Alice', paymentMethod: 'razorpay', items: [{ productId: 'cappuccino', quantity: 1 }],
+        razorpayOrderId: gatewayOrderId, razorpayPaymentId: paymentId, razorpaySignature: sig,
+      }),
+    });
+    assert.equal(ok.status, 201);
+    const { order } = await ok.json();
+    assert.equal(order.payment.status, 'paid');
+    assert.equal(order.payment.paymentId, paymentId);
+
+    // Replay with a new order Idempotency-Key must be rejected with 409
+    const replay = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_rzp_replay_02' },
+      body: JSON.stringify({
+        pickupName: 'Alice', paymentMethod: 'razorpay', items: [{ productId: 'cappuccino', quantity: 1 }],
+        razorpayOrderId: gatewayOrderId, razorpayPaymentId: paymentId, razorpaySignature: sig,
+      }),
+    });
+    assert.equal(replay.status, 409);
+  });
+
+  test('blocks concurrent duplicate refunds across cancel and admin refund routes and releases lock on failure', async () => {
+    const { gatewayOrderId, paymentId, sig } = await createCapturedRazorpayOrder();
+    const { order } = await (await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_lock_order_01' },
+      body: JSON.stringify({
+        pickupName: 'Alice', paymentMethod: 'razorpay', items: [{ productId: 'cappuccino', quantity: 1 }],
+        razorpayOrderId: gatewayOrderId, razorpayPaymentId: paymentId, razorpaySignature: sig,
+      }),
+    })).json();
+    assert.equal((await db.collection('products').doc('cappuccino').get()).data().stock, 29);
+
+    // First attempt fails at gateway -> lock released cleanly, order stays confirmed, stock NOT restored
+    shouldFailRefundOnce = true;
+    const failRes = await fetch(`${baseUrl}/api/admin/orders/${order.orderId}/refund`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json', 'Idempotency-Key': 'ref_key_try_01' },
+      body: JSON.stringify({ reason: 'Test fail' }),
+    });
+    assert.equal(failRes.status, 502);
+    const afterFail = (await db.collection('orders').doc(order.orderId).get()).data();
+    assert.equal(afterFail.status, 'confirmed');
+    assert.equal(afterFail.refund.state, 'failed');
+    assert.equal((await db.collection('products').doc('cappuccino').get()).data().stock, 29);
+
+    // Fire 3 concurrent requests (2 admin refunds + 1 customer cancel): EXACTLY 1 reaches gateway!
+    gatewayRefundCalls = 0;
+    const [rAdmin1, rAdmin2, rCancel] = await Promise.all([
+      fetch(`${baseUrl}/api/admin/orders/${order.orderId}/refund`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json', 'Idempotency-Key': 'ref_key_win_01' },
+        body: JSON.stringify({ reason: 'Admin refund' }),
+      }),
+      fetch(`${baseUrl}/api/admin/orders/${order.orderId}/refund`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json', 'Idempotency-Key': 'ref_key_win_02' },
+        body: JSON.stringify({ reason: 'Admin refund dup' }),
+      }),
+      fetch(`${baseUrl}/api/orders/${order.orderId}/cancel`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'cancel_race_01' },
+        body: JSON.stringify({ reason: 'Customer race cancel' }),
+      }),
+    ]);
+
+    const statuses = [rAdmin1.status, rAdmin2.status, rCancel.status].sort();
+    assert.deepEqual(statuses, [200, 409, 409]);
+    assert.equal(gatewayRefundCalls, 1, 'Razorpay refund API must be invoked exactly once');
+    assert.equal((await db.collection('products').doc('cappuccino').get()).data().stock, 30); // Restocked once
+
+    // Replaying the winning Idempotency-Key returns 200 duplicate without calling gateway again
+    const winnerKey = rAdmin1.status === 200 ? 'ref_key_win_01' : rAdmin2.status === 200 ? 'ref_key_win_02' : 'cancel_race_01';
+    const winnerUrl = rCancel.status === 200
+      ? `${baseUrl}/api/orders/${order.orderId}/cancel`
+      : `${baseUrl}/api/admin/orders/${order.orderId}/refund`;
+    const winnerTok = rCancel.status === 200 ? 'valid-token-a' : 'admin-token';
+    const replay = await fetch(winnerUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${winnerTok}`, 'Content-Type': 'application/json', 'Idempotency-Key': winnerKey },
+      body: JSON.stringify({ reason: 'Retry' }),
+    });
+    assert.equal(replay.status, 200);
+    assert.equal((await replay.json()).duplicate, true);
+    assert.equal(gatewayRefundCalls, 1);
+  });
+
+  test('verifies Razorpay webhook HMAC signatures and deduplicates replayed events', async () => {
+    const rawBody = JSON.stringify({
+      event: 'refund.processed',
+      payload: { refund: { entity: { id: 'rfnd_wh_1', status: 'processed', notes: { orderId: 'nonexistent_ok' } } } },
+    });
+    const bad = await fetch(`${baseUrl}/api/webhooks/razorpay`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': 'deadbeef' },
+      body: rawBody,
+    });
+    assert.equal(bad.status, 400);
+
+    const goodSig = crypto.createHmac('sha256', webhookSecret).update(rawBody).digest('hex');
+    const first = await fetch(`${baseUrl}/api/webhooks/razorpay`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-razorpay-signature': goodSig,
+        'x-razorpay-event-id': 'evt_123',
+      },
+      body: rawBody,
+    });
+    assert.equal(first.status, 200);
+    assert.equal((await first.json()).duplicate, false);
+
+    const dup = await fetch(`${baseUrl}/api/webhooks/razorpay`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-razorpay-signature': goodSig,
+        'x-razorpay-event-id': 'evt_123',
+      },
+      body: rawBody,
+    });
+    assert.equal(dup.status, 200);
+    assert.equal((await dup.json()).duplicate, true);
+  });
+});

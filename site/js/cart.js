@@ -439,7 +439,8 @@ import { apiUrl } from './api.js';
           try {
             const res = await authedFetch(`/api/orders/${encodeURIComponent(entry.orderId)}/cancel`, {
               method: 'POST',
-              body: JSON.stringify({ reason: 'Cancelled by customer' }),
+              headers: { 'Idempotency-Key': `cancel_${entry.orderId}` },
+              body: JSON.stringify({ reason: 'Cancelled by customer', idempotencyKey: `cancel_${entry.orderId}` }),
             });
             const payload = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(payload.error || 'Could not cancel order.');

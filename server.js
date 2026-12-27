@@ -12,6 +12,9 @@ const {
   evaluateCoupon,
   computeLoyaltyEarned,
   verifyRazorpaySignature,
+  verifyRazorpayWebhookSignature,
+  validateCapturedRazorpayPayment,
+  validateRazorpayRefund,
   isAdminUser,
   buildAnalytics,
 } = require('./lib/commerce');
@@ -29,20 +32,24 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE_RE = /^\+?[\d\s-]{8,18}$/;
+const PHONE_RE = /^\+?[0-9](?:[ -]?[0-9]){7,14}$/;
 const IDEMPOTENCY_KEY_RE = /^[a-zA-Z0-9_-]{8,100}$/;
 const SLUG_RE = /^[a-z0-9-]{1,64}$/;
 const COUPON_CODE_RE = /^[A-Z0-9_-]{3,24}$/;
 const VALID_CATEGORIES = new Set(['Coffee', 'Cold Coffee', 'Tea', 'Snacks']);
+const REFUND_LEASE_MS = 2 * 60 * 1000; // 2-minute lock lease before a crashed claim can be reclaimed.
 
 function createDefaultPaymentAdapter(env = process.env) {
   const keyId = (env.RAZORPAY_KEY_ID || '').trim();
   const keySecret = (env.RAZORPAY_KEY_SECRET || '').trim();
+  const webhookSecret = (env.RAZORPAY_WEBHOOK_SECRET || '').trim();
   const liveRazorpay = Boolean(keyId && keySecret);
+  const basicAuth = liveRazorpay ? Buffer.from(`${keyId}:${keySecret}`).toString('base64') : null;
 
   return {
     mode: liveRazorpay ? 'razorpay' : 'sandbox',
     razorpayKeyId: liveRazorpay ? keyId : null,
+    webhookConfigured: Boolean(webhookSecret),
     async createGatewayOrder({ amountInr, receipt }) {
       if (!liveRazorpay) {
         return {
@@ -54,7 +61,6 @@ function createDefaultPaymentAdapter(env = process.env) {
           keyId: null,
         };
       }
-      const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
       const res = await fetch('https://api.razorpay.com/v1/orders', {
         method: 'POST',
         headers: {
@@ -91,16 +97,33 @@ function createDefaultPaymentAdapter(env = process.env) {
         secret: keySecret,
       });
     },
-    async refundPayment({ paymentId, amountInr, notes }) {
+    async fetchPayment(paymentId) {
+      if (!liveRazorpay) {
+        const err = new Error('Live Razorpay payment lookup is not configured.');
+        err.statusCode = 400;
+        throw err;
+      }
+      const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+        headers: { Authorization: `Basic ${basicAuth}` },
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(payload?.error?.description || 'Unable to verify payment with gateway.');
+        err.statusCode = 502;
+        throw err;
+      }
+      return payload;
+    },
+    async refundPayment({ paymentId, amountInr, idempotencyKey, notes }) {
       if (!liveRazorpay) {
         return {
           refundId: `sbx_ref_${crypto.randomBytes(6).toString('hex')}`,
-          status: 'refunded',
+          status: 'processed',
           provider: 'sandbox',
           amount: amountInr,
+          amountPaise: amountInr * 100,
         };
       }
-      const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
       const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/refund`, {
         method: 'POST',
         headers: {
@@ -109,7 +132,8 @@ function createDefaultPaymentAdapter(env = process.env) {
         },
         body: JSON.stringify({
           amount: amountInr * 100,
-          notes: notes || {},
+          receipt: String(idempotencyKey || paymentId).slice(0, 40),
+          notes: { ...(notes || {}), idempotencyKey: String(idempotencyKey || '') },
         }),
       });
       const payload = await res.json().catch(() => ({}));
@@ -118,12 +142,27 @@ function createDefaultPaymentAdapter(env = process.env) {
         err.statusCode = 502;
         throw err;
       }
+      const check = validateRazorpayRefund({
+        refund: payload,
+        expectedPaymentId: paymentId,
+        expectedAmountPaise: amountInr * 100,
+      });
+      if (!check.valid) {
+        const err = new Error(check.reason);
+        err.statusCode = 502;
+        throw err;
+      }
       return {
         refundId: payload.id,
-        status: payload.status || 'refunded',
+        status: payload.status,
         provider: 'razorpay',
         amount: amountInr,
+        amountPaise: Number(payload.amount),
       };
+    },
+    verifyWebhook({ rawBody, signature }) {
+      if (!webhookSecret) return false;
+      return verifyRazorpayWebhookSignature({ rawBody, signature, secret: webhookSecret });
     },
   };
 }
@@ -138,6 +177,7 @@ function createApp({
   seedCoupons = SEED_COUPONS,
   adminEmail = ADMIN_EMAIL,
   paymentAdapter = createDefaultPaymentAdapter(),
+  refundLeaseMs = REFUND_LEASE_MS,
 }) {
   let seedPromise = null;
   async function ensureSeeded() {
@@ -309,7 +349,7 @@ function createApp({
       throw err;
     }
     const loyaltyPointsRedeemed = Math.min(requestedPoints, afterCoupon);
-    const loyaltyDiscount = loyaltyPointsRedeemed; // 1 point = ₹1 off
+    const loyaltyDiscount = loyaltyPointsRedeemed;
     const total = Math.max(0, afterCoupon - loyaltyDiscount);
     const discountTotal = itemDiscount + couponDiscount + loyaltyDiscount;
     const loyaltyPointsEarned = computeLoyaltyEarned(total);
@@ -333,10 +373,292 @@ function createApp({
     };
   }
 
+  async function restockAndReverseRewards(tx, order, { actorUid, reason, nextStatus, restock = true, refundObj = null }) {
+    const now = new Date().toISOString();
+    const orderRef = db.collection('orders').doc(order.orderId);
+    const customerRef = db.collection('customers').doc(order.ownerId);
+
+    const customerDoc = await tx.get(customerRef);
+    const shouldRestock = restock && !order.stockRestored;
+
+    let productSnaps = [];
+    if (shouldRestock) {
+      const refs = (order.items || []).map((item) => db.collection('products').doc(item.productId));
+      if (refs.length > 0) productSnaps = await tx.getAll(...refs);
+    }
+
+    let couponDoc = null;
+    if (order.couponCode && !order.couponRestored) {
+      couponDoc = await tx.get(db.collection('coupons').doc(order.couponCode));
+    }
+
+    if (shouldRestock) {
+      for (let i = 0; i < (order.items || []).length; i++) {
+        const snap = productSnaps[i];
+        if (!snap || !snap.exists) continue;
+        const currStock = Math.max(0, Math.round(Number(snap.data().stock || 0)));
+        const ref = db.collection('products').doc(order.items[i].productId);
+        tx.set(ref, { stock: currStock + Number(order.items[i].quantity || 0) }, { merge: true });
+      }
+    }
+
+    if (couponDoc && couponDoc.exists && !order.couponRestored) {
+      const nextUsed = Math.max(0, Number(couponDoc.data().usedCount || 0) - 1);
+      tx.set(db.collection('coupons').doc(order.couponCode), { usedCount: nextUsed }, { merge: true });
+    }
+
+    if (customerDoc.exists && !order.loyaltyReversed) {
+      const currPts = Math.max(0, Math.floor(Number(customerDoc.data().loyaltyPoints || 0)));
+      const earned = Math.floor(Number(order.loyaltyPointsEarned || 0));
+      const redeemed = Math.floor(Number(order.loyaltyPointsRedeemed || 0));
+      const adjusted = Math.max(0, currPts - earned + redeemed);
+      tx.set(customerRef, { loyaltyPoints: adjusted, updatedAt: now }, { merge: true });
+    }
+
+    const history = Array.isArray(order.statusHistory) ? [...order.statusHistory] : [];
+    history.push({ status: nextStatus, at: now, by: actorUid, note: reason || nextStatus });
+
+    const nextPayment = {
+      ...(order.payment || {}),
+      status: refundObj
+        ? 'refunded'
+        : order.payment?.status === 'pending_pickup'
+          ? 'not_charged'
+          : order.payment?.status || 'not_charged',
+    };
+
+    const updated = {
+      ...order,
+      status: nextStatus,
+      statusHistory: history,
+      payment: nextPayment,
+      refund: refundObj || order.refund || null,
+      stockRestored: Boolean(order.stockRestored || shouldRestock),
+      couponRestored: Boolean(order.couponRestored || (couponDoc && couponDoc.exists)),
+      loyaltyReversed: true,
+      updatedAt: now,
+    };
+
+    tx.set(orderRef, updated);
+    return updated;
+  }
+
+  // Atomic claim -> external gateway refund -> atomic finalize / fail-safe lock release.
+  // Guarantees at most ONE refund call runs concurrently across /cancel and /refund routes.
+  async function executeProtectedRefundOrCancel({
+    orderId,
+    actorUid,
+    actorIsAdmin,
+    mode, // 'cancel' | 'refund'
+    reason,
+    restock = true,
+    idempotencyKey = '',
+  }) {
+    const orderRef = db.collection('orders').doc(orderId);
+    const claimToken = crypto.randomBytes(12).toString('hex');
+    const resolvedKey = IDEMPOTENCY_KEY_RE.test(idempotencyKey)
+      ? idempotencyKey
+      : `ref_${orderId.slice(0, 24)}`;
+
+    // Phase 1: Atomically validate and claim exclusive refund/cancel lock.
+    const claim = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(orderRef);
+      if (!snap.exists) {
+        const err = new Error('Order not found.');
+        err.statusCode = 404;
+        throw err;
+      }
+      const curr = snap.data();
+
+      if (mode === 'cancel' && curr.ownerId !== actorUid && !actorIsAdmin) {
+        const err = new Error('You cannot cancel another customer’s order.');
+        err.statusCode = 403;
+        throw err;
+      }
+
+      // Idempotent replay: same completed refund/cancel returns 200 duplicate without calling gateway again.
+      if (
+        (curr.status === 'refunded' || curr.status === 'cancelled') &&
+        curr.refund?.state === 'completed' &&
+        curr.refund?.idempotencyKey === resolvedKey
+      ) {
+        return { duplicate: true, order: curr };
+      }
+
+      if (curr.status === 'refunded') {
+        const err = new Error('Order has already been refunded.');
+        err.statusCode = 409;
+        throw err;
+      }
+      if (mode === 'cancel' && curr.status === 'cancelled') {
+        const err = new Error('Order is already cancelled.');
+        err.statusCode = 409;
+        throw err;
+      }
+      if (mode === 'cancel' && !actorIsAdmin && curr.status !== 'confirmed') {
+        const err = new Error('Orders can only be cancelled by customers before preparation begins.');
+        err.statusCode = 409;
+        throw err;
+      }
+
+      // Block concurrent refund/cancel attempts while an active lease exists.
+      if (curr.refund?.state === 'in_progress') {
+        const startedMs = Date.parse(curr.refund.startedAt || '');
+        const ageMs = Number.isFinite(startedMs) ? Date.now() - startedMs : 0;
+        if (ageMs < refundLeaseMs) {
+          const err = new Error('A refund is already in progress for this order. Please wait and retry.');
+          err.statusCode = 409;
+          throw err;
+        }
+      }
+
+      const needsGatewayRefund =
+        (mode === 'refund' && Number(curr.total || 0) > 0 && curr.payment?.status === 'paid') ||
+        (mode === 'cancel' && curr.payment?.status === 'paid' && Number(curr.total || 0) > 0);
+
+      // Pure unpaid cancel can finalize atomically inside this single transaction!
+      if (!needsGatewayRefund && mode === 'cancel') {
+        const finalized = await restockAndReverseRewards(tx, curr, {
+          actorUid,
+          reason,
+          nextStatus: 'cancelled',
+          restock,
+          refundObj: {
+            state: 'completed',
+            status: 'not_charged',
+            provider: curr.payment?.provider || 'pickup',
+            amount: 0,
+            idempotencyKey: resolvedKey,
+            reason,
+            by: actorUid,
+            at: new Date().toISOString(),
+          },
+        });
+        return { done: true, order: finalized };
+      }
+
+      // Admin refund of an unpaid pickup order marks refunded atomically without calling Razorpay.
+      if (!needsGatewayRefund && mode === 'refund') {
+        const finalized = await restockAndReverseRewards(tx, curr, {
+          actorUid,
+          reason,
+          nextStatus: 'refunded',
+          restock,
+          refundObj: {
+            state: 'completed',
+            status: 'not_charged',
+            provider: curr.payment?.provider || 'pickup',
+            amount: 0,
+            idempotencyKey: resolvedKey,
+            reason,
+            by: actorUid,
+            at: new Date().toISOString(),
+          },
+        });
+        return { done: true, order: finalized };
+      }
+
+      const now = new Date().toISOString();
+      const attemptCount = Number(curr.refund?.attemptCount || 0) + 1;
+      tx.set(
+        orderRef,
+        {
+          refund: {
+            state: 'in_progress',
+            claimToken,
+            idempotencyKey: resolvedKey,
+            startedAt: now,
+            startedBy: actorUid,
+            amount: Number(curr.total || 0),
+            reason,
+            attemptCount,
+          },
+          updatedAt: now,
+        },
+        { merge: true }
+      );
+
+      return { done: false, order: curr, attemptCount };
+    });
+
+    if (claim.duplicate) {
+      return { order: claim.order, duplicate: true };
+    }
+    if (claim.done) {
+      return { order: claim.order, duplicate: false };
+    }
+
+    // Phase 2: Call payment gateway OUTSIDE the DB transaction while holding exclusive lease.
+    let gwRefund;
+    try {
+      gwRefund = await paymentAdapter.refundPayment({
+        paymentId: claim.order.payment?.paymentId || claim.order.orderId,
+        amountInr: Number(claim.order.total || 0),
+        idempotencyKey: resolvedKey,
+        notes: { orderId, reason },
+      });
+    } catch (gatewayErr) {
+      // Phase 2b: Release lock safely only if we still own the claimToken.
+      await db.runTransaction(async (tx) => {
+        const snap = await tx.get(orderRef);
+        if (!snap.exists) return;
+        const curr = snap.data();
+        if (curr.refund?.claimToken !== claimToken) return;
+        const now = new Date().toISOString();
+        tx.set(
+          orderRef,
+          {
+            refund: {
+              state: 'failed',
+              claimToken: null,
+              idempotencyKey: resolvedKey,
+              lastError: String(gatewayErr.message || 'Refund failed'),
+              failedAt: now,
+              attemptCount: claim.attemptCount,
+              reason,
+              amount: Number(curr.total || 0),
+            },
+            updatedAt: now,
+          },
+          { merge: true }
+        );
+      });
+      throw gatewayErr;
+    }
+
+    // Phase 3: Finalize order state, restock, and reverse rewards atomically.
+    const finalized = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(orderRef);
+      const curr = snap.data();
+      if (curr.status === 'refunded' && curr.refund?.state === 'completed') {
+        return curr;
+      }
+      const refundObj = {
+        ...gwRefund,
+        state: 'completed',
+        claimToken: null,
+        idempotencyKey: resolvedKey,
+        attemptCount: claim.attemptCount,
+        reason,
+        by: actorUid,
+        at: new Date().toISOString(),
+      };
+      return restockAndReverseRewards(tx, curr, {
+        actorUid,
+        reason,
+        nextStatus: 'refunded',
+        restock,
+        refundObj,
+      });
+    });
+
+    return { order: finalized, duplicate: false };
+  }
+
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '64kb' }));
 
+  // Security headers + CORS allowlist.
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -362,6 +684,95 @@ function createApp({
     }
     return next();
   });
+
+  // ---- Razorpay Webhook (MUST mount express.raw BEFORE express.json for byte-exact HMAC) ----
+  app.post('/api/webhooks/razorpay', express.raw({ type: 'application/json', limit: '256kb' }), async (req, res) => {
+    const rawBody = req.body;
+    const signature = String(req.headers['x-razorpay-signature'] || '').trim();
+    if (!Buffer.isBuffer(rawBody) || rawBody.length === 0) {
+      return res.status(400).json({ error: 'Empty webhook body.' });
+    }
+    if (!paymentAdapter.webhookConfigured) {
+      return res.status(503).json({ error: 'Webhook secret is not configured.' });
+    }
+    if (!paymentAdapter.verifyWebhook({ rawBody, signature })) {
+      return res.status(400).json({ error: 'Invalid webhook signature.' });
+    }
+
+    let event;
+    try {
+      event = JSON.parse(rawBody.toString('utf8'));
+    } catch {
+      return res.status(400).json({ error: 'Malformed webhook JSON.' });
+    }
+
+    const eventId = String(req.headers['x-razorpay-event-id'] || crypto.createHash('sha256').update(rawBody).digest('hex')).slice(0, 80);
+    const eventType = String(event?.event || '');
+    const eventRef = db.collection('webhookEvents').doc(eventId);
+
+    try {
+      const outcome = await db.runTransaction(async (tx) => {
+        const seen = await tx.get(eventRef);
+        if (seen.exists) {
+          return { duplicate: true };
+        }
+        const now = new Date().toISOString();
+        tx.set(eventRef, { eventId, eventType, receivedAt: now });
+
+        if (eventType === 'refund.processed' || eventType === 'refund.failed') {
+          const refundEntity = event?.payload?.refund?.entity || {};
+          const orderId = String(refundEntity?.notes?.orderId || '').trim();
+          if (orderId) {
+            const orderRef = db.collection('orders').doc(orderId);
+            const orderSnap = await tx.get(orderRef);
+            if (orderSnap.exists) {
+              const curr = orderSnap.data();
+              tx.set(
+                orderRef,
+                {
+                  refund: {
+                    ...(curr.refund || {}),
+                    refundId: refundEntity.id || curr.refund?.refundId || null,
+                    status: refundEntity.status || (eventType === 'refund.processed' ? 'processed' : 'failed'),
+                    state: eventType === 'refund.processed' ? 'completed' : 'failed',
+                    webhookUpdatedAt: now,
+                  },
+                  updatedAt: now,
+                },
+                { merge: true }
+              );
+            }
+          }
+        } else if (eventType === 'payment.captured' || eventType === 'payment.failed') {
+          const paymentEntity = event?.payload?.payment?.entity || {};
+          const gatewayOrderId = String(paymentEntity?.order_id || '').trim();
+          if (gatewayOrderId) {
+            const intentRef = db.collection('paymentIntents').doc(gatewayOrderId);
+            const intentSnap = await tx.get(intentRef);
+            if (intentSnap.exists) {
+              tx.set(
+                intentRef,
+                {
+                  gatewayPaymentId: paymentEntity.id || null,
+                  gatewayStatus: paymentEntity.status || eventType,
+                  webhookUpdatedAt: now,
+                },
+                { merge: true }
+              );
+            }
+          }
+        }
+        return { duplicate: false };
+      });
+
+      return res.json({ ok: true, ...outcome });
+    } catch (err) {
+      console.error('POST /api/webhooks/razorpay failed:', err);
+      return res.status(500).json({ error: 'Unable to process webhook.' });
+    }
+  });
+
+  app.use(express.json({ limit: '64kb' }));
 
   async function requireAuth(req, res, next) {
     const header = req.headers.authorization || '';
@@ -534,7 +945,7 @@ function createApp({
     }
   });
 
-  // ---- Payment Gateway Order Creation ----
+  // ---- Payment Gateway Order Creation (persists paymentIntent for anti-replay binding) ----
   app.post('/api/payments/create-order', requireAuth, async (req, res) => {
     const parsed = parseOrderItems(req.body?.items);
     if (parsed.error) return res.status(400).json({ error: parsed.error });
@@ -555,6 +966,17 @@ function createApp({
       const gatewayOrder = await paymentAdapter.createGatewayOrder({
         amountInr: pricing.total,
         receipt: `be_${req.user.uid.slice(0, 8)}_${Date.now()}`,
+      });
+
+      await db.collection('paymentIntents').doc(gatewayOrder.gatewayOrderId).set({
+        gatewayOrderId: gatewayOrder.gatewayOrderId,
+        ownerId: req.user.uid,
+        amount: pricing.total,
+        amountPaise: pricing.total * 100,
+        currency: 'INR',
+        mode: gatewayOrder.mode,
+        status: 'created',
+        createdAt: new Date().toISOString(),
       });
 
       return res.json({
@@ -628,6 +1050,35 @@ function createApp({
       const customerRef = db.collection('customers').doc(req.user.uid);
       const cartRef = db.collection('carts').doc(req.user.uid);
 
+      // Early idempotency check before external Razorpay fetchPayment call.
+      const preSnap = await orderRef.get();
+      if (preSnap.exists) {
+        const preData = preSnap.data();
+        if (preData.ownerId !== req.user.uid) {
+          return res.status(409).json({ error: 'Idempotency key conflict.' });
+        }
+        return res.status(200).json({ order: preData, duplicate: true });
+      }
+
+      // Live Razorpay signature + gateway capture lookup OUTSIDE transaction.
+      let verifiedGatewayPayment = null;
+      if (paymentMethod === 'razorpay') {
+        if (paymentAdapter.mode !== 'razorpay') {
+          return res.status(400).json({ error: 'Live Razorpay payment gateway is not configured on this server.' });
+        }
+        const razorpayOrderId = String(req.body?.razorpayOrderId || '').trim();
+        const razorpayPaymentId = String(req.body?.razorpayPaymentId || '').trim();
+        const razorpaySignature = String(req.body?.razorpaySignature || '').trim();
+        if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+          return res.status(400).json({ error: 'Incomplete Razorpay payment verification fields.' });
+        }
+        const sigOk = paymentAdapter.verifyPayment({ razorpayOrderId, razorpayPaymentId, razorpaySignature });
+        if (!sigOk) {
+          return res.status(400).json({ error: 'Payment signature verification failed.' });
+        }
+        verifiedGatewayPayment = await paymentAdapter.fetchPayment(razorpayPaymentId);
+      }
+
       const result = await db.runTransaction(async (tx) => {
         const existingOrder = await tx.get(orderRef);
         if (existingOrder.exists) {
@@ -653,35 +1104,65 @@ function createApp({
         const now = new Date().toISOString();
         let paymentInfo;
         if (paymentMethod === 'razorpay') {
-          if (paymentAdapter.mode !== 'razorpay') {
-            const err = new Error('Live Razorpay payment gateway is not configured on this server.');
+          const razorpayOrderId = String(req.body.razorpayOrderId).trim();
+          const razorpayPaymentId = String(req.body.razorpayPaymentId).trim();
+
+          // Bind strictly to server-created paymentIntent & prevent replay across orders/users.
+          const intentRef = db.collection('paymentIntents').doc(razorpayOrderId);
+          const usedPayRef = db.collection('usedPayments').doc(razorpayPaymentId);
+          const [intentSnap, usedPaySnap] = await tx.getAll(intentRef, usedPayRef);
+
+          if (!intentSnap.exists) {
+            const err = new Error('Payment order was not created by this server.');
             err.statusCode = 400;
             throw err;
           }
-          const ok = paymentAdapter.verifyPayment({
-            razorpayOrderId: req.body?.razorpayOrderId,
-            razorpayPaymentId: req.body?.razorpayPaymentId,
-            razorpaySignature: req.body?.razorpaySignature,
+          const intent = intentSnap.data();
+          if (intent.ownerId !== req.user.uid) {
+            const err = new Error('Payment order belongs to a different account.');
+            err.statusCode = 403;
+            throw err;
+          }
+          if (intent.status === 'consumed' || usedPaySnap.exists) {
+            const err = new Error('This payment has already been used for another order.');
+            err.statusCode = 409;
+            throw err;
+          }
+          if (Number(intent.amountPaise) !== pricing.total * 100) {
+            const err = new Error('Order total changed after payment creation. Please retry checkout.');
+            err.statusCode = 409;
+            throw err;
+          }
+
+          const liveCheck = validateCapturedRazorpayPayment({
+            payment: verifiedGatewayPayment,
+            expectedOrderId: razorpayOrderId,
+            expectedAmountPaise: pricing.total * 100,
+            expectedCurrency: 'INR',
           });
-          if (!ok) {
-            const err = new Error('Payment signature verification failed.');
+          if (!liveCheck.valid) {
+            const err = new Error(liveCheck.reason);
             err.statusCode = 400;
             throw err;
           }
+
+          tx.set(intentRef, { status: 'consumed', consumedByOrderId: orderId, consumedPaymentId: razorpayPaymentId, consumedAt: now }, { merge: true });
+          tx.set(usedPayRef, { paymentId: razorpayPaymentId, orderId, ownerId: req.user.uid, amountPaise: pricing.total * 100, usedAt: now });
+
           paymentInfo = {
             method: 'razorpay',
             provider: 'razorpay',
             status: 'paid',
             amount: pricing.total,
-            orderId: String(req.body.razorpayOrderId),
-            paymentId: String(req.body.razorpayPaymentId),
+            orderId: razorpayOrderId,
+            paymentId: razorpayPaymentId,
             verifiedAt: now,
           };
         } else if (paymentMethod === 'sandbox_card') {
           paymentInfo = {
             method: 'sandbox_card',
             provider: 'sandbox',
-            status: pricing.total === 0 ? 'paid' : 'paid',
+            status: 'paid',
             amount: pricing.total,
             paymentId: `sbx_pay_${crypto.randomBytes(6).toString('hex')}`,
             verifiedAt: now,
@@ -723,16 +1204,12 @@ function createApp({
           updatedAt: now,
         };
 
-        // Atomically decrement product stock
         for (const u of pricing.stockUpdates) {
           tx.set(u.ref, { stock: u.nextStock }, { merge: true });
         }
-
-        // Increment coupon usage atomically
         if (pricing.couponRef) {
           tx.set(pricing.couponRef, { usedCount: incrementValue(1) }, { merge: true });
         }
-
         tx.set(orderRef, record);
 
         const pointsDelta = pricing.loyaltyPointsEarned - pricing.loyaltyPointsRedeemed;
@@ -763,126 +1240,23 @@ function createApp({
     }
   });
 
-  async function restockAndReverseRewards(tx, order, { actorUid, reason, nextStatus, restock = true, refundObj = null }) {
-    const now = new Date().toISOString();
-    const orderRef = db.collection('orders').doc(order.orderId);
-    const customerRef = db.collection('customers').doc(order.ownerId);
-
-    const customerDoc = await tx.get(customerRef);
-    const shouldRestock = restock && !order.stockRestored;
-
-    let productSnaps = [];
-    if (shouldRestock) {
-      const refs = (order.items || []).map((item) => db.collection('products').doc(item.productId));
-      if (refs.length > 0) productSnaps = await tx.getAll(...refs);
-    }
-
-    let couponDoc = null;
-    if (order.couponCode && !order.couponRestored) {
-      couponDoc = await tx.get(db.collection('coupons').doc(order.couponCode));
-    }
-
-    if (shouldRestock) {
-      for (let i = 0; i < (order.items || []).length; i++) {
-        const snap = productSnaps[i];
-        if (!snap || !snap.exists) continue;
-        const currStock = Math.max(0, Math.round(Number(snap.data().stock || 0)));
-        const ref = db.collection('products').doc(order.items[i].productId);
-        tx.set(ref, { stock: currStock + Number(order.items[i].quantity || 0) }, { merge: true });
-      }
-    }
-
-    if (couponDoc && couponDoc.exists && !order.couponRestored) {
-      const nextUsed = Math.max(0, Number(couponDoc.data().usedCount || 0) - 1);
-      tx.set(db.collection('coupons').doc(order.couponCode), { usedCount: nextUsed }, { merge: true });
-    }
-
-    if (customerDoc.exists && !order.loyaltyReversed) {
-      const currPts = Math.max(0, Math.floor(Number(customerDoc.data().loyaltyPoints || 0)));
-      const earned = Math.floor(Number(order.loyaltyPointsEarned || 0));
-      const redeemed = Math.floor(Number(order.loyaltyPointsRedeemed || 0));
-      const adjusted = Math.max(0, currPts - earned + redeemed);
-      tx.set(customerRef, { loyaltyPoints: adjusted, updatedAt: now }, { merge: true });
-    }
-
-    const history = Array.isArray(order.statusHistory) ? [...order.statusHistory] : [];
-    history.push({ status: nextStatus, at: now, by: actorUid, note: reason || nextStatus });
-
-    const nextPayment = {
-      ...(order.payment || {}),
-      status: refundObj
-        ? 'refunded'
-        : order.payment?.status === 'pending_pickup'
-          ? 'not_charged'
-          : order.payment?.status || 'not_charged',
-    };
-
-    const updated = {
-      ...order,
-      status: nextStatus,
-      statusHistory: history,
-      payment: nextPayment,
-      refund: refundObj || order.refund || null,
-      stockRestored: Boolean(order.stockRestored || shouldRestock),
-      couponRestored: Boolean(order.couponRestored || (couponDoc && couponDoc.exists)),
-      loyaltyReversed: true,
-      updatedAt: now,
-    };
-
-    tx.set(orderRef, updated);
-    return updated;
-  }
-
   app.post('/api/orders/:orderId/cancel', requireAuth, async (req, res) => {
     const orderId = String(req.params.orderId || '').trim();
     const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 140) : 'Cancelled by customer';
+    const idempotencyKey = (req.headers['idempotency-key'] || req.body?.idempotencyKey || '').toString().trim();
     if (!orderId) return res.status(400).json({ error: 'Order ID is required.' });
 
     try {
-      const orderRef = db.collection('orders').doc(orderId);
-      const existingSnap = await orderRef.get();
-      if (!existingSnap.exists) return res.status(404).json({ error: 'Order not found.' });
-      const existing = existingSnap.data();
-      if (existing.ownerId !== req.user.uid && !isAdminUser(req.user, adminEmail)) {
-        return res.status(403).json({ error: 'You cannot cancel another customer’s order.' });
-      }
-      if (existing.status === 'cancelled' || existing.status === 'refunded') {
-        return res.status(409).json({ error: `Order is already ${existing.status}.` });
-      }
-      if (!isAdminUser(req.user, adminEmail) && existing.status !== 'confirmed') {
-        return res.status(409).json({
-          error: 'Orders can only be cancelled by customers before preparation begins.',
-        });
-      }
-
-      let refundObj = null;
-      if (existing.payment?.status === 'paid' && Number(existing.total || 0) > 0) {
-        const gwRefund = await paymentAdapter.refundPayment({
-          paymentId: existing.payment.paymentId,
-          amountInr: Number(existing.total),
-          notes: { orderId, reason },
-        });
-        refundObj = {
-          ...gwRefund,
-          reason,
-          by: req.user.uid,
-          at: new Date().toISOString(),
-        };
-      }
-
-      const updated = await db.runTransaction(async (tx) => {
-        const snap = await tx.get(orderRef);
-        const curr = snap.data();
-        return restockAndReverseRewards(tx, curr, {
-          actorUid: req.user.uid,
-          reason,
-          nextStatus: refundObj ? 'refunded' : 'cancelled',
-          restock: true,
-          refundObj,
-        });
+      const outcome = await executeProtectedRefundOrCancel({
+        orderId,
+        actorUid: req.user.uid,
+        actorIsAdmin: isAdminUser(req.user, adminEmail),
+        mode: 'cancel',
+        reason,
+        restock: true,
+        idempotencyKey,
       });
-
-      return res.json({ order: updated });
+      return res.json(outcome);
     } catch (err) {
       if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });
       console.error('POST /api/orders/:orderId/cancel failed:', err);
@@ -934,6 +1308,9 @@ function createApp({
     if (!VALID_STATUSES.includes(nextStatus)) {
       return res.status(400).json({ error: 'Invalid order status.' });
     }
+    if (nextStatus === 'refunded') {
+      return res.status(400).json({ error: 'Use POST /api/admin/orders/:orderId/refund to issue a refund.' });
+    }
 
     try {
       const orderRef = db.collection('orders').doc(orderId);
@@ -945,6 +1322,11 @@ function createApp({
           throw err;
         }
         const curr = snap.data();
+        if (curr.refund?.state === 'in_progress') {
+          const err = new Error('Cannot change order status while a refund is in progress.');
+          err.statusCode = 409;
+          throw err;
+        }
         const allowed = ALLOWED_TRANSITIONS[curr.status] || [];
         if (curr.status !== nextStatus && !allowed.includes(nextStatus)) {
           const err = new Error(`Cannot transition order from "${curr.status}" to "${nextStatus}".`);
@@ -982,39 +1364,19 @@ function createApp({
     const orderId = String(req.params.orderId || '').trim();
     const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 140) : 'Refund issued by admin';
     const restock = req.body?.restock !== false;
+    const idempotencyKey = (req.headers['idempotency-key'] || req.body?.idempotencyKey || '').toString().trim();
 
     try {
-      const orderRef = db.collection('orders').doc(orderId);
-      const snap = await orderRef.get();
-      if (!snap.exists) return res.status(404).json({ error: 'Order not found.' });
-      const curr = snap.data();
-      if (curr.status === 'refunded') {
-        return res.status(409).json({ error: 'Order has already been refunded.' });
-      }
-
-      const gwRefund = await paymentAdapter.refundPayment({
-        paymentId: curr.payment?.paymentId || curr.orderId,
-        amountInr: Number(curr.total || 0),
-        notes: { orderId, reason },
-      });
-      const refundObj = {
-        ...gwRefund,
+      const outcome = await executeProtectedRefundOrCancel({
+        orderId,
+        actorUid: req.user.uid,
+        actorIsAdmin: true,
+        mode: 'refund',
         reason,
-        by: req.user.uid,
-        at: new Date().toISOString(),
-      };
-
-      const updated = await db.runTransaction(async (tx) => {
-        const fresh = await tx.get(orderRef);
-        return restockAndReverseRewards(tx, fresh.data(), {
-          actorUid: req.user.uid,
-          reason,
-          nextStatus: 'refunded',
-          restock,
-          refundObj,
-        });
+        restock,
+        idempotencyKey,
       });
-      return res.json({ order: updated });
+      return res.json(outcome);
     } catch (err) {
       if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });
       console.error('POST /api/admin/orders/:orderId/refund failed:', err);

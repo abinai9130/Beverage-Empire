@@ -103,6 +103,44 @@
         "subscribedAt": { "type": "string", "maxLength": 40 }
       },
       "required": ["email", "subscribedAt"]
+    },
+    "PaymentIntent": {
+      "title": "PaymentIntent",
+      "description": "Server-only gateway order intent preventing payment replay and amount tampering.",
+      "type": "object",
+      "properties": {
+        "gatewayOrderId": { "type": "string", "maxLength": 80 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "amountPaise": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "status": { "type": "string", "enum": ["created", "consumed"] },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["gatewayOrderId", "ownerId", "amountPaise", "currency", "status", "createdAt"]
+    },
+    "UsedPayment": {
+      "title": "UsedPayment",
+      "description": "Server-only record guaranteeing each Razorpay payment ID settles at most one order.",
+      "type": "object",
+      "properties": {
+        "paymentId": { "type": "string", "maxLength": 80 },
+        "orderId": { "type": "string", "maxLength": 64 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "amountPaise": { "type": "number" },
+        "usedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["paymentId", "orderId", "ownerId", "amountPaise", "usedAt"]
+    },
+    "WebhookEvent": {
+      "title": "WebhookEvent",
+      "description": "Server-only deduplication record for Razorpay webhook deliveries.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "maxLength": 80 },
+        "eventType": { "type": "string", "maxLength": 80 },
+        "receivedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["eventId", "eventType", "receivedAt"]
     }
   },
   "firestore": {
@@ -111,6 +149,9 @@
     "/carts/{uid}": { "schema": "Cart", "description": "Active shopping cart synced across browser tabs and devices for the signed-in owner." },
     "/orders/{orderId}": { "schema": "Order", "description": "Server-verified orders readable only by owner (or admin via backend API); server-only writes." },
     "/coupons/{code}": { "schema": "Coupon", "description": "Promotional coupons managed exclusively by backend server." },
-    "/subscribers/{subscriberId}": { "schema": "Subscriber", "description": "Newsletter signups managed exclusively by backend server." }
+    "/subscribers/{subscriberId}": { "schema": "Subscriber", "description": "Newsletter signups managed exclusively by backend server." },
+    "/paymentIntents/{gatewayOrderId}": { "schema": "PaymentIntent", "description": "Server-only payment intents preventing amount swapping and replay." },
+    "/usedPayments/{paymentId}": { "schema": "UsedPayment", "description": "Server-only consumed payment IDs." },
+    "/webhookEvents/{eventId}": { "schema": "WebhookEvent", "description": "Server-only processed webhook IDs." }
   }
 }

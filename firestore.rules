@@ -7,15 +7,17 @@ rules_version = '2';
 // - orders/{orderId}: Server-verified order record owned by ownerId (server-only writes; owner read).
 // - coupons/{code}: Promotional coupons (server-only).
 // - subscribers/{subscriberId}: Newsletter subscriptions (server-only).
+// - paymentIntents/{gatewayOrderId}: Payment intents binding orders to server amounts (server-only).
+// - usedPayments/{paymentId}: Consumed payment IDs preventing replay (server-only).
+// - webhookEvents/{eventId}: Processed webhook event IDs (server-only).
 //
 // Access Matrix:
 // - products/{productId}: get/list: public; create/update/delete: server only (deny).
 // - customers/{uid}: get: owner only; list: deny; create: owner (orderCount == 0, loyaltyPoints == 0, no lastOrderAt, verified email);
 //                    update: owner -> displayName, phone, updatedAt only; delete: deny.
 // - carts/{uid}: get: owner only; list: deny; create/update: owner with valid items map (<= 25 entries, ISO updatedAt); delete: owner.
-// - orders/{orderId}: get/list: owner only (resource.data.ownerId == request.auth.uid); create/update/delete: server only (deny).
-// - coupons/{code}: all denied (server only).
-// - subscribers/{subscriberId}: all denied (server only).
+// - orders/{orderId}: get/list: owner only (resource.data.get('ownerId', '') == request.auth.uid); create/update/delete: server only (deny).
+// - coupons/{code}, subscribers/{id}, paymentIntents/{id}, usedPayments/{id}, webhookEvents/{id}: all denied (server only).
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -47,14 +49,14 @@ service cloud.firestore {
 
     function isValidPhone(phone) {
       return phone is string
-        && (phone.size() == 0 || (phone.size() >= 8 && phone.size() <= 18 && phone.matches("^[+]?[0-9][0-9 -]{7,17}$")));
+        && (phone.size() == 0 || (phone.size() >= 8 && phone.size() <= 18 && phone.matches("^[+]?[0-9]([ -]?[0-9]){7,14}$")));
     }
 
     function isIsoTimestamp(ts) {
       return ts is string
         && ts.size() >= 20
-        && ts.size() <= 40
-        && ts.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}.*Z$");
+        && ts.size() <= 30
+        && ts.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z$");
     }
 
     function isValidCustomer(data, userId) {
@@ -65,6 +67,7 @@ service cloud.firestore {
         && data.displayName is string
         && data.displayName.size() >= 1
         && data.displayName.size() <= 60
+        && data.displayName.matches(".*\\S.*")
         && isIsoTimestamp(data.updatedAt)
         && (!('email' in data) || data.email == '' || isValidEmail(data.email))
         && (!('phone' in data) || isValidPhone(data.phone))
@@ -115,7 +118,7 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow get, list: if isAuthenticated() && resource.data.get('ownerId', '') == request.auth.uid;
       allow create, update, delete: if false;
     }
 
@@ -124,6 +127,18 @@ service cloud.firestore {
     }
 
     match /subscribers/{subscriberId} {
+      allow read, write: if false;
+    }
+
+    match /paymentIntents/{gatewayOrderId} {
+      allow read, write: if false;
+    }
+
+    match /usedPayments/{paymentId} {
+      allow read, write: if false;
+    }
+
+    match /webhookEvents/{eventId} {
       allow read, write: if false;
     }
 
