@@ -409,6 +409,16 @@ describe('Beverage Empire full-stack integration tests', () => {
     const payData = await pay.json();
     assert.equal(payData.amount, 450);
     assert.equal(payData.amountPaise, 45000);
+
+    // Reject online payment orders whose discounted total drops below ₹1 (100 paise).
+    await db.collection('customers').doc('user-a').set({ loyaltyPoints: 50 }, { merge: true });
+    const payZero = await fetch(`${baseUrl}/api/payments/create-order`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: [{ productId: 'regular-tea', quantity: 1 }], redeemPoints: 45 }),
+    });
+    assert.equal(payZero.status, 400);
+    assert.match((await payZero.json()).error, /100 paise/i);
   });
 });
 

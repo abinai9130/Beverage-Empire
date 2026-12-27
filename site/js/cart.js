@@ -521,6 +521,11 @@ import { apiUrl } from './api.js';
     const sbxOpt = paymentSelect.querySelector('option[value="sandbox_card"]');
     if (rzpOpt) rzpOpt.hidden = appPaymentMode !== 'razorpay';
     if (sbxOpt) sbxOpt.hidden = appPaymentMode === 'razorpay';
+    if (appPaymentMode === 'razorpay' && paymentSelect.value === 'sandbox_card') {
+      paymentSelect.value = 'razorpay';
+    } else if (appPaymentMode !== 'razorpay' && paymentSelect.value === 'razorpay') {
+      paymentSelect.value = 'pickup';
+    }
   }
 
   async function loadRazorpayScript() {
@@ -627,6 +632,8 @@ import { apiUrl } from './api.js';
         if (!initRes.ok) throw new Error(initData.error || 'Could not initialize payment.');
         await loadRazorpayScript();
         razorpayPayload = await new Promise((resolve, reject) => {
+          let settled = false;
+          let lastFailureReason = '';
           const rzp = new window.Razorpay({
             key: initData.keyId || razorpayKeyId,
             amount: initData.amountPaise,
@@ -635,14 +642,32 @@ import { apiUrl } from './api.js';
             description: 'Cafe order',
             order_id: initData.gatewayOrderId,
             prefill: { name: pickupName, email: currentUser.email || '', contact: phone },
-            handler: (resp) =>
+            handler: (resp) => {
+              if (settled) return;
+              settled = true;
               resolve({
                 razorpayOrderId: resp.razorpay_order_id,
                 razorpayPaymentId: resp.razorpay_payment_id,
                 razorpaySignature: resp.razorpay_signature,
-              }),
-            modal: { ondismiss: () => reject(new Error('Payment cancelled.')) },
+              });
+            },
+            modal: {
+              ondismiss: () => {
+                if (settled) return;
+                settled = true;
+                reject(new Error(lastFailureReason || 'Payment cancelled.'));
+              },
+            },
           });
+          if (typeof rzp.on === 'function') {
+            rzp.on('payment.failed', (resp) => {
+              lastFailureReason =
+                resp?.error?.description ||
+                resp?.error?.reason ||
+                'Payment failed. Please try another payment method.';
+              setError(lastFailureReason);
+            });
+          }
           rzp.open();
         });
       }

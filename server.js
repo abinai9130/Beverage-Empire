@@ -51,12 +51,18 @@ function createDefaultPaymentAdapter(env = process.env) {
     razorpayKeyId: liveRazorpay ? keyId : null,
     webhookConfigured: Boolean(webhookSecret),
     async createGatewayOrder({ amountInr, receipt }) {
+      const amountPaise = Math.round(Number(amountInr) * 100);
+      if (!Number.isFinite(amountPaise) || amountPaise < 100) {
+        const err = new Error('Minimum online payment amount is ₹1 (100 paise). Choose Pay at Pickup for ₹0 orders.');
+        err.statusCode = 400;
+        throw err;
+      }
       if (!liveRazorpay) {
         return {
           mode: 'sandbox',
           gatewayOrderId: `sbx_ord_${crypto.randomBytes(8).toString('hex')}`,
           amount: amountInr,
-          amountPaise: amountInr * 100,
+          amountPaise,
           currency: 'INR',
           keyId: null,
         };
@@ -68,7 +74,7 @@ function createDefaultPaymentAdapter(env = process.env) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          amount: amountInr * 100,
+          amount: amountPaise,
           currency: 'INR',
           receipt: String(receipt).slice(0, 40),
         }),
@@ -76,7 +82,7 @@ function createDefaultPaymentAdapter(env = process.env) {
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
         const err = new Error(payload?.error?.description || 'Payment gateway could not create order.');
-        err.statusCode = 502;
+        err.statusCode = res.status === 401 ? 401 : 502;
         throw err;
       }
       return {
@@ -981,6 +987,12 @@ function createApp({
         });
       });
 
+      if (Math.round(Number(pricing.total) * 100) < 100) {
+        return res.status(400).json({
+          error: 'Minimum online payment amount is ₹1 (100 paise). Choose Pay at Pickup for ₹0 orders.',
+        });
+      }
+
       const gatewayOrder = await paymentAdapter.createGatewayOrder({
         amountInr: pricing.total,
         receipt: `be_${req.user.uid.slice(0, 8)}_${Date.now()}`,
@@ -1594,6 +1606,10 @@ function createApp({
 }
 
 if (require.main === module) {
+  const envPath = path.join(ROOT_DIR, '.env');
+  if (fs.existsSync(envPath) && typeof process.loadEnvFile === 'function') {
+    process.loadEnvFile(envPath);
+  }
   const { initializeApp, applicationDefault } = require('firebase-admin/app');
   const { getAuth } = require('firebase-admin/auth');
   const { getFirestore, FieldValue } = require('firebase-admin/firestore');

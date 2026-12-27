@@ -523,6 +523,7 @@ async function installOfflineRoutes(context, baseUrl, db, unexpectedExternalRequ
     // 2. Cross-tab cart sync: add Cappuccino in tab1, verify tab2 updates automatically.
     await tab2.goto(baseUrl, { waitUntil: 'domcontentloaded' });
     await tab2.waitForSelector('.menu-item .quantity button:has-text("Add to cart")', { timeout: 10000 });
+    await tab1.bringToFront();
     await tab1.locator('.menu-item[data-product-id="cappuccino"] button:has-text("Add to cart")').click();
     await tab2.waitForFunction(() => document.querySelector('#cart strong')?.textContent.includes('₹500'), { timeout: 5000 });
 
