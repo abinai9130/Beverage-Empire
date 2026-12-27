@@ -1,0 +1,112 @@
+name: CI Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check JavaScript syntax
+        run: |
+          set -euo pipefail
+          for f in valid.js "Coffe Website/js/script.js" "Coffe Website/js/menu.js" "Coffe Website/js/cart.js"; do
+            echo "Checking $f"
+            node --check "$f"
+          done
+
+      - name: Verify local assets and HTML hygiene
+        run: |
+          python3 - <<'EOF'
+          import re
+          from pathlib import Path
+          from urllib.parse import unquote
+
+          pages = [
+              ("index.html", Path(".")),
+              ("index1.html", Path(".")),
+              ("home.html", Path(".")),
+              ("Coffe Website/index.html", Path("Coffe Website")),
+          ]
+
+          forbidden = (
+              "css/scrollreveal.min.js",
+              "twitter.com/i/flow/login",
+              "instagram.com/accounts/login",
+              "github.com/login",
+              "youtube.com/login",
+          )
+
+          missing = []
+          issues = []
+          checked = 0
+
+          for html_path, base in pages:
+              p = Path(html_path)
+              assert p.exists(), f"Missing HTML file: {html_path}"
+              html = p.read_text(encoding="utf-8")
+
+              if "<!DOCTYPE html>" not in html and "<!doctype html>" not in html:
+                  issues.append(f"{html_path}: missing <!DOCTYPE html>")
+              if "<title>" not in html.lower():
+                  issues.append(f"{html_path}: missing <title>")
+
+              for token in forbidden:
+                  if token in html:
+                      issues.append(f"{html_path}: contains forbidden URL/path {token!r}")
+
+              if re.search(r'<link[^>]+rel=["\']stylesheet["\'][^>]+href=["\'][^"\']+\.js["\']', html, re.I):
+                  issues.append(f"{html_path}: stylesheet link points to a .js file")
+
+              for raw in re.findall(r'(?:src|href)=["\']([^"\']+)["\']', html):
+                  if raw.startswith(("http://", "https://", "data:", "#", "mailto:", "tel:")):
+                      continue
+                  target = base / unquote(raw.split("#")[0].split("?")[0])
+                  checked += 1
+                  if not target.exists():
+                      missing.append((html_path, raw, str(target)))
+
+          assert not missing, f"Broken local asset references: {missing}"
+          assert not issues, "HTML hygiene check failed:\n" + "\n".join(issues)
+          print(f"OK: verified {len(pages)} HTML pages and {checked} local src/href targets.")
+          EOF
+
+      - name: Check CSS references in root style.css
+        run: |
+          python3 - <<'EOF'
+          import re
+          from pathlib import Path
+
+          for css_path, base in [("style.css", Path(".")), ("Coffe Website/css/style.css", Path("Coffe Website/css"))]:
+              css = Path(css_path).read_text(encoding="utf-8")
+              for raw in re.findall(r'url\(([^)]+)\)', css):
+                  clean = raw.strip().strip("'\"")
+                  if clean.startswith(("http://", "https://", "data:")):
+                      continue
+                  target = base / clean.split("#")[0].split("?")[0]
+                  assert target.exists(), f"{css_path}: missing url({clean}) -> {target}"
+          print("OK: all local CSS url() assets exist.")
+          EOF
+
+      - name: Validate workflow YAML
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          try:
+              import yaml
+          except ImportError:
+              print("PyYAML not installed; skipping YAML parse.")
+          else:
+              for wf in sorted(Path(".github/workflows").glob("*.yml")):
+                  yaml.safe_load(wf.read_text(encoding="utf-8"))
+                  print(f"OK: parsed {wf}")
+          EOF

@@ -1,5 +1,8 @@
 # Beverage Empire
 
+[![CI Checks](https://github.com/abinai9130/Beverage-Empire/actions/workflows/ci.yml/badge.svg)](https://github.com/abinai9130/Beverage-Empire/actions/workflows/ci.yml)
+[![Deploy Beverage Empire to GitHub Pages](https://github.com/abinai9130/Beverage-Empire/actions/workflows/pages.yml/badge.svg)](https://github.com/abinai9130/Beverage-Empire/actions/workflows/pages.yml)
+
 Responsive static coffee & tea storefront featuring an interactive drink menu, search and category filters, a persistent shopping cart with demo pickup checkout, independent hero and review carousels, a demo newsletter form, and a client-side demo login page.
 
 **Live demo:** <https://abinai9130.github.io/Beverage-Empire/> *(deployed automatically from `main` via GitHub Pages)*
@@ -28,6 +31,7 @@ Beverage-Empire/
 ├── docs/
 │   └── menu-preview.png          # Current verified menu & cart screenshot
 ├── .github/workflows/
+│   ├── ci.yml                    # JS syntax, asset & HTML hygiene checks
 │   └── pages.yml                 # GitHub Pages deployment workflow
 └── Coffe Website/
     ├── index.html                # Main storefront HTML
@@ -56,11 +60,12 @@ Then open:
 - Storefront: `http://localhost:8080/` (redirects to `Coffe%20Website/index.html`)
 - Login demo: `http://localhost:8080/index1.html`
 
-## Deployment
+## CI Checks & Deployment
 
-Pushes to `main` touching the static site files or `.github/workflows/pages.yml` automatically deploy to GitHub Pages via `actions/deploy-pages`. You can also trigger a deployment manually from the **Actions** tab (**Deploy Beverage Empire to GitHub Pages** → **Run workflow**).
+- **CI Checks** (`.github/workflows/ci.yml`) run on every push and pull request to `main`: `node --check` on app JavaScript files, local `src`/`href` and CSS `url()` asset verification, HTML hygiene checks (DOCTYPE, `<title>`, blocking stale login URLs and stylesheet-to-`.js` mistakes), and workflow YAML validation.
+- **GitHub Pages** (`.github/workflows/pages.yml`) automatically deploys the static site on pushes to `main` touching site files. You can also trigger it manually from the **Actions** tab (**Deploy Beverage Empire to GitHub Pages** → **Run workflow**).
 
 ## Notes & Known Limitations
 
 - Checkout, newsletter subscription, and login are **client-side demos only** (no backend, payment processing, or real authentication).
-- Social media icons currently point to generic login URLs until real profile links are supplied.
+- Unused generic social login links were removed; the icon now links to the repository. Contact details in the live storefront use demo placeholders (`+91-00000-00000`, `Nagercoil, Tamil Nadu, India`) until business contact info is added.
