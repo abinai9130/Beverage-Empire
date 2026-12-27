@@ -712,56 +712,74 @@ function createApp({
 
     try {
       const outcome = await db.runTransaction(async (tx) => {
+        // Firestore requires ALL reads to execute before ANY writes in a transaction.
         const seen = await tx.get(eventRef);
         if (seen.exists) {
           return { duplicate: true };
         }
+
+        let orderRef = null;
+        let orderSnap = null;
+        let refundEntity = null;
+        let intentRef = null;
+        let intentSnap = null;
+        let paymentEntity = null;
+
+        if (eventType === 'refund.processed' || eventType === 'refund.failed') {
+          refundEntity = event?.payload?.refund?.entity || {};
+          const orderId = String(refundEntity?.notes?.orderId || '').trim();
+          if (orderId && orderId.length <= 128 && !orderId.includes('/')) {
+            orderRef = db.collection('orders').doc(orderId);
+            orderSnap = await tx.get(orderRef);
+          }
+        } else if (eventType === 'payment.captured' || eventType === 'payment.failed') {
+          paymentEntity = event?.payload?.payment?.entity || {};
+          const gatewayOrderId = String(paymentEntity?.order_id || '').trim();
+          if (gatewayOrderId && gatewayOrderId.length <= 128 && !gatewayOrderId.includes('/')) {
+            intentRef = db.collection('paymentIntents').doc(gatewayOrderId);
+            intentSnap = await tx.get(intentRef);
+          }
+        }
+
+        // All writes execute strictly after all reads complete.
         const now = new Date().toISOString();
         tx.set(eventRef, { eventId, eventType, receivedAt: now });
 
-        if (eventType === 'refund.processed' || eventType === 'refund.failed') {
-          const refundEntity = event?.payload?.refund?.entity || {};
-          const orderId = String(refundEntity?.notes?.orderId || '').trim();
-          if (orderId) {
-            const orderRef = db.collection('orders').doc(orderId);
-            const orderSnap = await tx.get(orderRef);
-            if (orderSnap.exists) {
-              const curr = orderSnap.data();
-              tx.set(
-                orderRef,
-                {
-                  refund: {
-                    ...(curr.refund || {}),
-                    refundId: refundEntity.id || curr.refund?.refundId || null,
-                    status: refundEntity.status || (eventType === 'refund.processed' ? 'processed' : 'failed'),
-                    state: eventType === 'refund.processed' ? 'completed' : 'failed',
-                    webhookUpdatedAt: now,
-                  },
-                  updatedAt: now,
-                },
-                { merge: true }
-              );
-            }
-          }
-        } else if (eventType === 'payment.captured' || eventType === 'payment.failed') {
-          const paymentEntity = event?.payload?.payment?.entity || {};
-          const gatewayOrderId = String(paymentEntity?.order_id || '').trim();
-          if (gatewayOrderId) {
-            const intentRef = db.collection('paymentIntents').doc(gatewayOrderId);
-            const intentSnap = await tx.get(intentRef);
-            if (intentSnap.exists) {
-              tx.set(
-                intentRef,
-                {
-                  gatewayPaymentId: paymentEntity.id || null,
-                  gatewayStatus: paymentEntity.status || eventType,
-                  webhookUpdatedAt: now,
-                },
-                { merge: true }
-              );
-            }
-          }
+        if (orderRef && orderSnap && orderSnap.exists) {
+          const curr = orderSnap.data();
+          const nextState = eventType === 'refund.processed' ? 'completed' : 'failed';
+          tx.set(
+            orderRef,
+            {
+              refund: {
+                ...(curr.refund || {}),
+                refundId: refundEntity.id || curr.refund?.refundId || null,
+                status: refundEntity.status || (eventType === 'refund.processed' ? 'processed' : 'failed'),
+                state: nextState,
+                webhookUpdatedAt: now,
+              },
+              payment:
+                eventType === 'refund.processed'
+                  ? { ...(curr.payment || {}), status: 'refunded' }
+                  : curr.payment,
+              updatedAt: now,
+            },
+            { merge: true }
+          );
         }
+
+        if (intentRef && intentSnap && intentSnap.exists) {
+          tx.set(
+            intentRef,
+            {
+              gatewayPaymentId: paymentEntity.id || null,
+              gatewayStatus: paymentEntity.status || eventType,
+              webhookUpdatedAt: now,
+            },
+            { merge: true }
+          );
+        }
+
         return { duplicate: false };
       });
 
@@ -912,10 +930,10 @@ function createApp({
     const displayName = typeof req.body?.displayName === 'string' ? req.body.displayName.trim() : '';
     const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
 
-    if (!displayName || displayName.length > 60) {
-      return res.status(400).json({ error: 'Display name must be between 1 and 60 characters.' });
+    if (!displayName || displayName.length > 60 || /[\r\n\t\x00-\x1f]/.test(displayName)) {
+      return res.status(400).json({ error: 'Display name must be a single line between 1 and 60 characters.' });
     }
-    if (phone && !PHONE_RE.test(phone)) {
+    if (phone && (phone.length > 18 || !PHONE_RE.test(phone))) {
       return res.status(400).json({ error: 'Please enter a valid phone number or leave it blank.' });
     }
 
@@ -1028,10 +1046,10 @@ function createApp({
         error: 'A valid Idempotency-Key (8-100 alphanumeric, underscore, or hyphen characters) is required.',
       });
     }
-    if (!pickupName || pickupName.length > 60) {
-      return res.status(400).json({ error: 'Pickup name must be between 1 and 60 characters.' });
+    if (!pickupName || pickupName.length > 60 || /[\r\n\t\x00-\x1f]/.test(pickupName)) {
+      return res.status(400).json({ error: 'Pickup name must be a single line between 1 and 60 characters.' });
     }
-    if (phone && !PHONE_RE.test(phone)) {
+    if (phone && (phone.length > 18 || !PHONE_RE.test(phone))) {
       return res.status(400).json({ error: 'Please enter a valid contact phone number or leave it blank.' });
     }
     if (!['pickup', 'sandbox_card', 'razorpay'].includes(paymentMethod)) {

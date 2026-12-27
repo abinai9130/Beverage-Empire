@@ -20,7 +20,13 @@ function createMemoryFirestore() {
     }
     return base;
   };
+  function assertValidDocId(docId) {
+    if (typeof docId !== 'string' || docId.length === 0 || docId.includes('/')) {
+      throw new Error(`Invalid Firestore document ID: ${JSON.stringify(docId)}`);
+    }
+  }
   function makeRef(colName, docId) {
+    assertValidDocId(docId);
     const key = `${colName}/${docId}`;
     return {
       colName,
@@ -33,13 +39,20 @@ function createMemoryFirestore() {
       async set(data, options = {}) {
         store.set(key, applyData(store.get(key), data, Boolean(options.merge)));
       },
+      async update(data) {
+        if (!store.has(key)) throw new Error(`Document does not exist: ${key}`);
+        store.set(key, applyData(store.get(key), data, true));
+      },
+      async delete() {
+        store.delete(key);
+      },
     };
   }
   function makeCollection(colName) {
     const filters = [];
     let limitN = Infinity;
     const q = {
-      doc: (id) => makeRef(colName, id || `auto_${++autoId}`),
+      doc: (id) => makeRef(colName, id === undefined ? `auto_${++autoId}` : id),
       where(field, op, value) {
         assert.equal(op, '==');
         filters.push((d) => d[field] === value);
@@ -74,13 +87,36 @@ function createMemoryFirestore() {
     runTransaction(fn) {
       const run = txChain.then(async () => {
         const pending = [];
+        let hasWritten = false;
+        const assertReadBeforeWrite = () => {
+          if (hasWritten) {
+            throw new Error('Firestore transactions require all reads to be executed before all writes.');
+          }
+        };
         const tx = {
-          get: (ref) => ref.get(),
-          getAll: (...refs) => Promise.all(refs.map((r) => r.get())),
-          set: (ref, data, options = {}) => pending.push({ ref, data, options }),
+          get(ref) {
+            assertReadBeforeWrite();
+            return ref.get();
+          },
+          getAll(...refs) {
+            assertReadBeforeWrite();
+            return Promise.all(refs.map((r) => r.get()));
+          },
+          set(ref, data, options = {}) {
+            hasWritten = true;
+            pending.push(() => ref.set(data, options));
+          },
+          update(ref, data) {
+            hasWritten = true;
+            pending.push(() => ref.update(data));
+          },
+          delete(ref) {
+            hasWritten = true;
+            pending.push(() => ref.delete());
+          },
         };
         const out = await fn(tx);
-        for (const op of pending) await op.ref.set(op.data, op.options);
+        for (const op of pending) await op();
         return out;
       });
       txChain = run.catch(() => {});
@@ -597,41 +633,151 @@ describe('Concurrent refund safety and live Razorpay verification', () => {
     assert.equal(gatewayRefundCalls, 1);
   });
 
-  test('verifies Razorpay webhook HMAC signatures and deduplicates replayed events', async () => {
-    const rawBody = JSON.stringify({
+  test('enforces strict Firestore read-before-write order and atomic rollback in test double', async () => {
+    await db.collection('orders').doc('ord_tx_check').set({ orderId: 'ord_tx_check', status: 'confirmed' });
+    await assert.rejects(
+      () =>
+        db.runTransaction(async (tx) => {
+          const eventRef = db.collection('webhookEvents').doc('evt_bad');
+          tx.set(eventRef, { eventId: 'evt_bad' });
+          await tx.get(db.collection('orders').doc('ord_tx_check'));
+        }),
+      /all reads to be executed before all writes/
+    );
+    assert.equal((await db.collection('webhookEvents').doc('evt_bad').get()).exists, false);
+  });
+
+  test('verifies Razorpay webhook HMAC, updates real orders & paymentIntents with read-before-write safety, and deduplicates events', async () => {
+    const { gatewayOrderId, paymentId, sig } = await createCapturedRazorpayOrder();
+    const { order } = await (
+      await fetch(`${baseUrl}/api/orders`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_wh_order_01' },
+        body: JSON.stringify({
+          pickupName: 'Alice',
+          paymentMethod: 'razorpay',
+          items: [{ productId: 'cappuccino', quantity: 1 }],
+          razorpayOrderId: gatewayOrderId,
+          razorpayPaymentId: paymentId,
+          razorpaySignature: sig,
+        }),
+      })
+    ).json();
+
+    const sign = (body) => crypto.createHmac('sha256', webhookSecret).update(body).digest('hex');
+
+    // Forged signature rejected
+    const badBody = JSON.stringify({
       event: 'refund.processed',
-      payload: { refund: { entity: { id: 'rfnd_wh_1', status: 'processed', notes: { orderId: 'nonexistent_ok' } } } },
+      payload: { refund: { entity: { id: 'rfnd_forged', status: 'processed', notes: { orderId: order.orderId } } } },
     });
     const bad = await fetch(`${baseUrl}/api/webhooks/razorpay`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': 'deadbeef' },
-      body: rawBody,
+      body: badBody,
     });
     assert.equal(bad.status, 400);
 
-    const goodSig = crypto.createHmac('sha256', webhookSecret).update(rawBody).digest('hex');
+    // refund.processed against REAL order (would have crashed real Firestore before the read-before-write fix!)
+    const processedBody = JSON.stringify({
+      event: 'refund.processed',
+      payload: { refund: { entity: { id: 'rfnd_real_1', status: 'processed', notes: { orderId: order.orderId } } } },
+    });
     const first = await fetch(`${baseUrl}/api/webhooks/razorpay`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-razorpay-signature': goodSig,
-        'x-razorpay-event-id': 'evt_123',
-      },
-      body: rawBody,
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': sign(processedBody), 'x-razorpay-event-id': 'evt_real_1' },
+      body: processedBody,
     });
     assert.equal(first.status, 200);
     assert.equal((await first.json()).duplicate, false);
 
+    const updatedOrder = (await db.collection('orders').doc(order.orderId).get()).data();
+    assert.equal(updatedOrder.refund.refundId, 'rfnd_real_1');
+    assert.equal(updatedOrder.refund.state, 'completed');
+    assert.equal(updatedOrder.refund.status, 'processed');
+    assert.equal(updatedOrder.payment.status, 'refunded');
+    assert.ok(updatedOrder.refund.webhookUpdatedAt);
+
+    // Replaying the same event ID is deduplicated and does not overwrite with newer data
+    const replayBody = JSON.stringify({
+      event: 'refund.failed',
+      payload: { refund: { entity: { id: 'rfnd_should_ignore', status: 'failed', notes: { orderId: order.orderId } } } },
+    });
     const dup = await fetch(`${baseUrl}/api/webhooks/razorpay`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-razorpay-signature': goodSig,
-        'x-razorpay-event-id': 'evt_123',
-      },
-      body: rawBody,
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': sign(replayBody), 'x-razorpay-event-id': 'evt_real_1' },
+      body: replayBody,
     });
     assert.equal(dup.status, 200);
     assert.equal((await dup.json()).duplicate, true);
+    assert.equal((await db.collection('orders').doc(order.orderId).get()).data().refund.refundId, 'rfnd_real_1');
+
+    // payment.captured against REAL paymentIntent doc
+    const capBody = JSON.stringify({
+      event: 'payment.captured',
+      payload: { payment: { entity: { id: paymentId, order_id: gatewayOrderId, status: 'captured' } } },
+    });
+    const capRes = await fetch(`${baseUrl}/api/webhooks/razorpay`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': sign(capBody), 'x-razorpay-event-id': 'evt_cap_1' },
+      body: capBody,
+    });
+    assert.equal(capRes.status, 200);
+    const updatedIntent = (await db.collection('paymentIntents').doc(gatewayOrderId).get()).data();
+    assert.equal(updatedIntent.gatewayPaymentId, paymentId);
+    assert.equal(updatedIntent.gatewayStatus, 'captured');
+
+    // Malformed orderId containing "/" is safely ignored without crashing
+    const slashBody = JSON.stringify({
+      event: 'refund.failed',
+      payload: { refund: { entity: { id: 'rfnd_slash', status: 'failed', notes: { orderId: 'bad/id' } } } },
+    });
+    const slashRes = await fetch(`${baseUrl}/api/webhooks/razorpay`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': sign(slashBody), 'x-razorpay-event-id': 'evt_slash_1' },
+      body: slashBody,
+    });
+    assert.equal(slashRes.status, 200);
+  });
+
+  test('rolls back checkout atomically when second item is out of stock and rejects invalid phone/name formats', async () => {
+    await fetch(`${baseUrl}/api/products`);
+    await db.collection('products').doc('butter-croissant').set({ stock: 0 }, { merge: true });
+    const stockFail = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_atomic_rb_01' },
+      body: JSON.stringify({
+        pickupName: 'Alice',
+        items: [
+          { productId: 'cappuccino', quantity: 2 },
+          { productId: 'butter-croissant', quantity: 1 },
+        ],
+      }),
+    });
+    assert.equal(stockFail.status, 409);
+    // First item stock must remain untouched
+    assert.equal((await db.collection('products').doc('cappuccino').get()).data().stock, 30);
+
+    // Reject phone > 18 chars and multi-line displayName/pickupName (aligned with firestore.rules)
+    const badPhone = await fetch(`${baseUrl}/api/customer`, {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Alice', phone: '+91 98 76 54 32 10 99' }),
+    });
+    assert.equal(badPhone.status, 400);
+
+    const newlineName = await fetch(`${baseUrl}/api/customer`, {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Alice\nBob' }),
+    });
+    assert.equal(newlineName.status, 400);
+
+    const newlinePickup = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_nl_01' },
+      body: JSON.stringify({ pickupName: 'Alice\nLine2', items: [{ productId: 'cappuccino', quantity: 1 }] }),
+    });
+    assert.equal(newlinePickup.status, 400);
   });
 });
