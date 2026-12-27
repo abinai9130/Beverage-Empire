@@ -30,6 +30,15 @@ jobs:
       - name: Run integration tests
         run: npm test
 
+      - name: Ensure Chromium is available for browser E2E tests
+        run: |
+          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1 && ! command -v chromium-browser >/dev/null 2>&1; then
+            npx playwright-core install chromium
+          fi
+
+      - name: Run CDN-independent browser E2E tests
+        run: npm run test:e2e
+
       - name: Verify local assets and HTML hygiene
         run: |
           python3 - <<'EOF'
