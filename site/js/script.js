@@ -192,7 +192,7 @@ if (!prefersReducedMotion && typeof ScrollReveal !== 'undefined') {
   });
 
   sr.reveal(
-    `.section-title, .section-subtitle, .section-description, .brand-image, .testimonial, .newsletter .logo-content, .newsletter-inputBox, .footer-content, .footer-links`,
+    `.section-title, .section-subtitle, .section-description, .brand-image, .testimonial, .newsletter .logo-content, .newsletter-inputBox`,
     { interval: 60 }
   );
 
