@@ -19,7 +19,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           set -euo pipefail
-          for f in valid.js "Coffe Website/js/script.js" "Coffe Website/js/menu.js" "Coffe Website/js/cart.js"; do
+          for f in valid.js site/js/script.js site/js/menu.js site/js/cart.js; do
             echo "Checking $f"
             node --check "$f"
           done
@@ -34,16 +34,20 @@ jobs:
           pages = [
               ("index.html", Path(".")),
               ("index1.html", Path(".")),
-              ("home.html", Path(".")),
-              ("Coffe Website/index.html", Path("Coffe Website")),
+              ("site/index.html", Path("site")),
           ]
 
           forbidden = (
               "css/scrollreveal.min.js",
+              "Coffe Website",
+              "Coffe%20Website",
               "twitter.com/i/flow/login",
               "instagram.com/accounts/login",
               "github.com/login",
               "youtube.com/login",
+              "tesitmonial",
+              "newletter-container",
+              "newletter-input",
           )
 
           missing = []
@@ -80,13 +84,13 @@ jobs:
           print(f"OK: verified {len(pages)} HTML pages and {checked} local src/href targets.")
           EOF
 
-      - name: Check CSS references in root style.css
+      - name: Check CSS references
         run: |
           python3 - <<'EOF'
           import re
           from pathlib import Path
 
-          for css_path, base in [("style.css", Path(".")), ("Coffe Website/css/style.css", Path("Coffe Website/css"))]:
+          for css_path, base in [("style.css", Path(".")), ("site/css/style.css", Path("site/css"))]:
               css = Path(css_path).read_text(encoding="utf-8")
               for raw in re.findall(r'url\(([^)]+)\)', css):
                   clean = raw.strip().strip("'\"")

@@ -9,8 +9,7 @@ on:
       - "style.css"
       - "valid.js"
       - "bg_img.jpg"
-      - "home.html"
-      - "Coffe Website/**"
+      - "site/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -34,9 +33,8 @@ jobs:
       - name: Stage static site files
         run: |
           mkdir -p _site
-          cp index.html index1.html style.css valid.js bg_img.jpg home.html _site/
-          cp -r "Coffe Website" _site/
-          rm -f "_site/Coffe Website/Preview.png"
+          cp index.html index1.html style.css valid.js bg_img.jpg _site/
+          cp -r site _site/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

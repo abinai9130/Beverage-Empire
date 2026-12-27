@@ -1,6 +1,9 @@
 (() => {
   const cart = document.querySelector('#cart');
+  const historyPanel = document.querySelector('#order-history');
   const storageKey = 'beverage-empire.cart.v1';
+  const ordersKey = 'beverage-empire.orders.v1';
+  const maxOrders = 10;
   const action = cart.querySelector('#cart-action');
   const details = cart.querySelector('details');
   const money = amount => '₹' + amount.toLocaleString('en-IN');
@@ -11,10 +14,78 @@
   const closeOrder = order.querySelector('#close-order');
   let cleared;
   let saved;
+  let orderHistory = [];
+
   try {
     saved = JSON.parse(localStorage.getItem(storageKey));
   } catch {
     // The cart still works when browser storage is unavailable.
+  }
+
+  try {
+    const parsed = JSON.parse(localStorage.getItem(ordersKey));
+    if (Array.isArray(parsed)) orderHistory = parsed.slice(0, maxOrders);
+  } catch {
+    orderHistory = [];
+  }
+
+  function saveOrders() {
+    try {
+      localStorage.setItem(ordersKey, JSON.stringify(orderHistory));
+    } catch {
+      // Keep order history in memory if storage is unavailable.
+    }
+  }
+
+  function renderHistory() {
+    if (!historyPanel) return;
+    historyPanel.hidden = orderHistory.length === 0;
+    if (!orderHistory.length) return;
+
+    const summary = historyPanel.querySelector('summary');
+    const list = historyPanel.querySelector('ul');
+    summary.textContent = `Recent demo orders (${orderHistory.length})`;
+
+    const cards = orderHistory.map(entry => {
+      const li = document.createElement('li');
+      li.className = 'order-history-item';
+
+      const head = document.createElement('div');
+      head.className = 'order-history-head';
+      const nameEl = document.createElement('strong');
+      nameEl.textContent = entry.pickup;
+      const dateEl = document.createElement('span');
+      dateEl.textContent = new Date(entry.timestamp).toLocaleString('en-IN', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      head.append(nameEl, dateEl);
+
+      const itemsLine = document.createElement('p');
+      itemsLine.className = 'order-history-items';
+      itemsLine.textContent = entry.items
+        .map(item => `${item.name} × ${item.count}`)
+        .join(', ');
+
+      const totalLine = document.createElement('p');
+      totalLine.className = 'order-history-total';
+      totalLine.textContent = `Total ${money(entry.total)}` +
+        (entry.savings > 0 ? ` · Saved ${money(entry.savings)}` : '');
+
+      li.append(head, itemsLine, totalLine);
+      return li;
+    });
+
+    list.replaceChildren(...cards);
+  }
+
+  const clearHistoryBtn = historyPanel?.querySelector('#clear-history');
+  if (clearHistoryBtn) {
+    clearHistoryBtn.onclick = () => {
+      orderHistory = [];
+      saveOrders();
+      renderHistory();
+    };
   }
 
   const drinks = Array.from(document.querySelectorAll('.menu-item'), item => {
@@ -86,13 +157,14 @@
     details.querySelector('.cart-savings').textContent = 'You save ' + money(savings);
     action.textContent = cleared ? 'Undo clear' : 'Clear cart';
     cart.querySelector('strong').textContent = cleared ? 'Cart cleared' :
-      'Cart · ' + units + (units === 1 ? ' drink' : ' drinks') + ' · ' + money(total);
+      'Cart · ' + units + (units === 1 ? ' item' : ' items') + ' · ' + money(total);
     try {
       localStorage.setItem(storageKey, JSON.stringify(quantities));
     } catch {
       // Keep in-memory quantities.
     }
   }
+
   checkout.onclick = () => {
     order.querySelector('h2').textContent = 'Review your order';
     closeOrder.textContent = 'Back to cart';
@@ -106,8 +178,31 @@
   };
   form.onsubmit = event => {
     event.preventDefault();
-    if (cart.hidden || !pickup.value.trim()) return;
-    order.querySelector('h2').textContent = 'Demo order confirmed for ' + pickup.value.trim();
+    const customer = pickup.value.trim();
+    if (cart.hidden || !customer) return;
+
+    const items = drinks
+      .filter(drink => drink.count > 0)
+      .map(drink => ({ name: drink.name, count: drink.count, subtotal: drink.count * drink.price }));
+    const total = items.reduce((sum, item) => sum + item.subtotal, 0);
+    const savings = drinks.reduce(
+      (sum, drink) => sum + drink.count * (drink.regularPrice - drink.price),
+      0
+    );
+
+    orderHistory.unshift({
+      id: Date.now(),
+      pickup: customer,
+      timestamp: new Date().toISOString(),
+      items,
+      total,
+      savings,
+    });
+    orderHistory = orderHistory.slice(0, maxOrders);
+    saveOrders();
+    renderHistory();
+
+    order.querySelector('h2').textContent = 'Demo order confirmed for ' + customer;
     pickup.parentElement.hidden = form.querySelector('[type=submit]').hidden = true;
     closeOrder.textContent = 'Done';
     drinks.forEach(drink => drink.count = 0);
@@ -125,5 +220,7 @@
     }
     render();
   };
+
   render();
+  renderHistory();
 })();
