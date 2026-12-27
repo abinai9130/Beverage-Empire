@@ -54,6 +54,15 @@ import {
   let unsubOrders = null;
   let remoteSyncReady = false;
   let ignoreNextRemoteEcho = false;
+  let checkoutIdempotencyKey = null;
+  let isSubmittingOrder = false;
+
+  function createIdempotencyKey() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `ord_${crypto.randomUUID()}`;
+    }
+    return `ord_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+  }
 
   function sanitizeQuantities(raw) {
     const clean = {};
@@ -340,6 +349,7 @@ import {
       }
     }
 
+    checkoutIdempotencyKey = checkoutIdempotencyKey || createIdempotencyKey();
     orderDialog.querySelector('h2').textContent = 'Review your order';
     orderAccount.textContent = `Signed in as ${currentUser.email || currentUser.displayName || 'your account'}`;
     if (!pickupInput.value && currentUser.displayName) {
@@ -359,11 +369,14 @@ import {
   orderDialog.onclose = () => {
     setError('');
     orderReceipt.hidden = true;
+    checkoutIdempotencyKey = null;
+    isSubmittingOrder = false;
     if (cart.hidden) document.querySelector('#drink-search')?.focus();
   };
 
   form.onsubmit = async (event) => {
     event.preventDefault();
+    if (isSubmittingOrder) return;
     setError('');
     if (!currentUser) {
       setError('Please sign in with Google before placing an order.');
@@ -386,13 +399,25 @@ import {
       return;
     }
 
+    if (!checkoutIdempotencyKey) {
+      checkoutIdempotencyKey = createIdempotencyKey();
+    }
+
+    isSubmittingOrder = true;
     submitOrderBtn.disabled = true;
     submitOrderBtn.textContent = 'Verifying prices…';
     try {
       // Send ONLY product IDs and quantities — server verifies every price and discount.
+      // Idempotency-Key prevents duplicate orders on retries or accidental double-clicks.
       const res = await authedFetch('/api/orders', {
         method: 'POST',
-        body: JSON.stringify({ items, pickupName, phone }),
+        headers: { 'Idempotency-Key': checkoutIdempotencyKey },
+        body: JSON.stringify({
+          items,
+          pickupName,
+          phone,
+          idempotencyKey: checkoutIdempotencyKey,
+        }),
       });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -400,7 +425,10 @@ import {
       }
 
       const confirmed = payload.order;
-      orderDialog.querySelector('h2').textContent = `Order confirmed for ${confirmed.pickupName}`;
+      const heading = payload.duplicate
+        ? `Order already confirmed for ${confirmed.pickupName}`
+        : `Order confirmed for ${confirmed.pickupName}`;
+      orderDialog.querySelector('h2').textContent = heading;
       orderDialog.querySelector('ul').replaceChildren(
         ...confirmed.items.map((item) => {
           const li = document.createElement('li');
@@ -413,7 +441,9 @@ import {
       orderDialog.querySelector('#order-total').textContent = `Verified total ${money(confirmed.total)}`;
       orderDialog.querySelector('.cart-savings').textContent =
         confirmed.discountTotal > 0 ? `Verified savings ${money(confirmed.discountTotal)}` : 'No discounts applied';
-      orderReceipt.textContent = `Order ID: ${confirmed.orderId} · Status: ${confirmed.status}`;
+      orderReceipt.textContent =
+        `Order ID: ${confirmed.orderId} · Status: ${confirmed.status}` +
+        (payload.duplicate ? ' (duplicate request safely ignored)' : '');
       orderReceipt.hidden = false;
 
       pickupInput.parentElement.hidden = true;
@@ -421,6 +451,7 @@ import {
       submitOrderBtn.hidden = true;
       closeOrder.textContent = 'Done';
 
+      checkoutIdempotencyKey = null;
       cleared = null;
       applyCartChange({}, { syncRemote: false, broadcast: true });
       closeOrder.focus();
@@ -428,6 +459,8 @@ import {
       setError(err.message || 'Unable to place order right now.');
       submitOrderBtn.disabled = false;
       submitOrderBtn.textContent = 'Place order';
+    } finally {
+      isSubmittingOrder = false;
     }
   };
 
@@ -442,10 +475,20 @@ import {
     }
   };
 
-  window.addEventListener('beverage:menu-ready', (event) => {
-    products = event.detail.products || [];
+  function hydrateMenu(nextProducts) {
+    if (!Array.isArray(nextProducts) || nextProducts.length === 0) return;
+    products = nextProducts;
     attachItemControls();
+  }
+
+  window.addEventListener('beverage:menu-ready', (event) => {
+    hydrateMenu(event.detail?.products);
   });
+
+  // Fix loading race: if menu.js finished before this module loaded, hydrate immediately.
+  if (window.__BEVERAGE_MENU__?.products) {
+    hydrateMenu(window.__BEVERAGE_MENU__.products);
+  }
 
   window.addEventListener('beverage:sign-out', () => {
     writeLocalCart({}, true);

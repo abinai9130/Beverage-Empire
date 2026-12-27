@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check site/js/firebase-client.js && node --check site/js/script.js && node --check site/js/menu.js && node --check site/js/cart.js && node --check valid.js"
+    "check": "node --check server.js && node --check site/js/api.js && node --check site/js/firebase-client.js && node --check site/js/script.js && node --check site/js/menu.js && node --check site/js/cart.js && node --check valid.js",
+    "test": "node --test tests/integration.test.js"
   },
   "engines": {
     "node": ">=22"

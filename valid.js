@@ -3,7 +3,7 @@ import {
   onAuthStateChanged,
   signInWithGoogle,
   signOutUser,
-} from '/site/js/firebase-client.js';
+} from './site/js/firebase-client.js';
 
 const errorBox = document.getElementById('auth-error');
 const signedOutView = document.getElementById('signed-out-view');
@@ -36,7 +36,7 @@ signInBtn.addEventListener('click', async () => {
   try {
     const res = await signInWithGoogle();
     if (!res.redirected && res.user) {
-      window.location.href = '/';
+      window.location.href = 'site/index.html';
     }
   } catch (err) {
     showError(err.message || 'Sign-in failed. Please try again.', err.openInBrowserUrl || null);

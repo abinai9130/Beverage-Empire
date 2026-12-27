@@ -16,13 +16,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
       - name: Check JavaScript syntax
-        run: |
-          set -euo pipefail
-          for f in server.js valid.js site/js/firebase-client.js site/js/script.js site/js/menu.js site/js/cart.js; do
-            echo "Checking $f"
-            node --check "$f"
-          done
+        run: npm run check
+
+      - name: Run integration tests
+        run: npm test
 
       - name: Verify local assets and HTML hygiene
         run: |
@@ -35,6 +41,7 @@ jobs:
               ("index.html", Path(".")),
               ("index1.html", Path(".")),
               ("site/index.html", Path("site")),
+              ("site/privacy.html", Path("site")),
           ]
 
           forbidden = (
@@ -49,6 +56,8 @@ jobs:
               "newletter-container",
               "newletter-input",
               '<input type="password"',
+              'href="/site/',
+              'src="/site/',
           )
 
           missing = []
@@ -76,9 +85,7 @@ jobs:
                   if raw.startswith(("http://", "https://", "data:", "#", "mailto:", "tel:")):
                       continue
                   clean = unquote(raw.split("#")[0].split("?")[0])
-                  if clean in ("/", "/login"):
-                      continue
-                  target = Path(".") / clean.lstrip("/") if clean.startswith("/") else base / clean
+                  target = base / clean
                   checked += 1
                   if not target.exists():
                       missing.append((html_path, raw, str(target)))

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy — Beverage Empire</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232C3034'/%3E%3Cpath d='M16 24h26v14c0 7-5.8 13-13 13s-13-6-13-13V24zm26 3h4a6 6 0 0 1 0 12h-4' fill='none' stroke='%23C87E4F' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body {
+            background-color: #f8f3ee;
+            color: #2c3034;
+        }
+        .privacy-header {
+            background-color: #2c3034;
+            color: #ffffff;
+            padding: 2rem;
+        }
+        .privacy-header .nav {
+            max-width: 960px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .privacy-header a {
+            color: #ffffff;
+        }
+        .privacy-card {
+            max-width: 820px;
+            margin: 4rem auto;
+            padding: 3.2rem;
+            background: #ffffff;
+            border-radius: 1.2rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            display: grid;
+            row-gap: 2rem;
+        }
+        .privacy-card h1 {
+            font-size: var(--h1-font);
+            color: #2c3034;
+        }
+        .privacy-card h2 {
+            font-size: var(--h3-font);
+            color: #683e29;
+            margin-bottom: 0.6rem;
+        }
+        .privacy-card p,
+        .privacy-card li {
+            font-size: var(--normal-font);
+            line-height: 1.7;
+            color: #3d352e;
+        }
+        .privacy-card ul {
+            list-style: disc;
+            padding-left: 2.2rem;
+            display: grid;
+            row-gap: 0.6rem;
+        }
+        .privacy-meta {
+            font-size: var(--small-font);
+            color: #6b584b;
+        }
+        .privacy-actions {
+            display: flex;
+            gap: 1.2rem;
+            flex-wrap: wrap;
+            padding-top: 1rem;
+            border-top: 1px solid #eadfd5;
+        }
+        @media screen and (max-width: 600px) {
+            .privacy-card {
+                margin: 2rem 1.2rem;
+                padding: 2rem 1.6rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="privacy-header">
+        <nav class="nav">
+            <a href="index.html" class="logo-content flex">
+                <span class="logo-text">Beverage Empire.</span>
+            </a>
+            <a href="index.html#menu" class="nav-link">Back to Menu</a>
+        </nav>
+    </header>
+
+    <main>
+        <article class="privacy-card">
+            <div>
+                <h1>Privacy Policy</h1>
+                <p class="privacy-meta">Last updated: December 27, 2026</p>
+            </div>
+
+            <section>
+                <h2>1. Information We Collect</h2>
+                <p>We collect only the information needed to operate your cafe account, process pickup orders, and send optional newsletter updates:</p>
+                <ul>
+                    <li><strong>Account details (Google Sign-In):</strong> Your display name, verified email address, and unique account identifier when you choose to sign in. We do not collect or store passwords.</li>
+                    <li><strong>Customer &amp; order details:</strong> Your pickup name, optional contact phone number, ordered items, server-verified prices/discounts, and order timestamps.</li>
+                    <li><strong>Active shopping cart:</strong> Selected item identifiers and quantities so your cart stays synchronized across browser tabs and devices.</li>
+                    <li><strong>Newsletter email:</strong> Your email address only when you submit the newsletter subscription form.</li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>2. How We Use &amp; Verify Data</h2>
+                <ul>
+                    <li>Product prices, discounts, and order totals are verified exclusively on the server using our menu catalog before an order is confirmed.</li>
+                    <li>Duplicate checkout requests are safely deduplicated using an idempotency key so accidental double-clicks do not create duplicate orders.</li>
+                    <li>Order records are stored securely and made readable only to the signed-in account that placed them.</li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>3. Shared-Device Privacy</h2>
+                <ul>
+                    <li>Order history, pickup names, phone numbers, and email addresses are <strong>never</strong> stored in browser <code>localStorage</code>.</li>
+                    <li>Your browser keeps only non-personal cart item IDs and quantities for instant cross-tab syncing while browsing.</li>
+                    <li>Signing out immediately clears your active cart, order history view, and account details from memory and open tabs on the same device.</li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>4. Data Access, Retention &amp; Deletion</h2>
+                <p>You can sign out at any time using the header <strong>Sign out</strong> button. To request correction or deletion of your account profile, order records, or newsletter subscription, contact us or open an issue on the <a href="https://github.com/abinai9130/Beverage-Empire" target="_blank" rel="noopener noreferrer">Beverage Empire GitHub repository</a>.</p>
+            </section>
+
+            <div class="privacy-actions">
+                <a href="index.html" class="button">Return to Storefront</a>
+                <a href="../index1.html" class="about-link flex">Account Sign-In</a>
+            </div>
+        </article>
+    </main>
+</body>
+</html>

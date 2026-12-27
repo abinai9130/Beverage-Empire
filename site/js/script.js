@@ -1,3 +1,4 @@
+import { apiUrl } from './api.js';
 import {
   getFirebase,
   onAuthStateChanged,
@@ -107,9 +108,8 @@ if (authBtn) {
         authStatus.textContent = err.message || 'Sign-in could not complete.';
         authStatus.hidden = false;
       }
-      // Offer dedicated account page link if popup was blocked in an iframe.
       if (err.openInBrowserUrl) {
-        window.location.href = '/login';
+        window.location.href = window.location.pathname.includes('/site/') ? '../index1.html' : 'index1.html';
       }
     } finally {
       authBtn.disabled = false;
@@ -163,7 +163,7 @@ if (newsletterForm && newsletterStatus) {
     newsletterStatus.textContent = 'Saving…';
     newsletterStatus.classList.remove('is-error');
     try {
-      const res = await fetch('/api/newsletter', {
+      const res = await fetch(apiUrl('/api/newsletter'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),

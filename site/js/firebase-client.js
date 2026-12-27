@@ -15,6 +15,7 @@ import {
   query,
   where,
 } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+import { apiUrl } from './api.js';
 
 export const OperationType = {
   CREATE: 'create',
@@ -43,7 +44,7 @@ function ensureLocalhostForAuth() {
 export async function getFirebase() {
   if (!initPromise) {
     initPromise = (async () => {
-      const res = await fetch('/api/config', { cache: 'no-store' });
+      const res = await fetch(apiUrl('/api/config'), { cache: 'no-store' });
       if (!res.ok) throw new Error('Unable to load application configuration.');
       const config = await res.json();
       appInstance = initializeApp(config);
@@ -140,7 +141,7 @@ export async function authedFetch(url, options = {}) {
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  return fetch(url, { ...options, headers });
+  return fetch(apiUrl(url), { ...options, headers });
 }
 
 export {

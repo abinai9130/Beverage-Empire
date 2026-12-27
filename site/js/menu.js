@@ -1,3 +1,5 @@
+import { apiUrl, resolveSiteAsset } from './api.js';
+
 (() => {
   const search = document.querySelector('#drink-search');
   const category = document.querySelector('#drink-category');
@@ -16,7 +18,7 @@
       card.dataset.productId = product.productId;
 
       const img = document.createElement('img');
-      img.src = product.image;
+      img.src = resolveSiteAsset(product.image);
       img.alt = product.name;
       img.className = 'menu-img';
 
@@ -64,6 +66,9 @@
     meta = cards;
     list.replaceChildren(...cards.map((c) => c.item));
     update();
+
+    // Persist latest catalog snapshot on window so cart.js can never miss the ready event.
+    window.__BEVERAGE_MENU__ = { products };
     window.dispatchEvent(new CustomEvent('beverage:menu-ready', { detail: { products } }));
   }
 
@@ -96,7 +101,7 @@
   async function loadProducts() {
     results.textContent = 'Loading menu…';
     try {
-      const res = await fetch('/api/products', { cache: 'no-store' });
+      const res = await fetch(apiUrl('/api/products'), { cache: 'no-store' });
       if (!res.ok) throw new Error('Menu service returned an error.');
       const payload = await res.json();
       if (!Array.isArray(payload.products) || payload.products.length === 0) {

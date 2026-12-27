@@ -14,5 +14,6 @@ coverage/
 *.d.ts
 *.tsbuildinfo
 docs/
+tests/
 firestore.rules
 firebase-blueprint.json
