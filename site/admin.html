@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard — Beverage Empire</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232C3034'/%3E%3Cpath d='M16 24h26v14c0 7-5.8 13-13 13s-13-6-13-13V24zm26 3h4a6 6 0 0 1 0 12h-4' fill='none' stroke='%23C87E4F' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body {
+            background: #f5efe8;
+            color: #2c3034;
+            min-height: 100vh;
+        }
+        .admin-topbar {
+            background: #2c3034;
+            color: #fff;
+            padding: 1.4rem 2rem;
+        }
+        .admin-topbar-inner {
+            max-width: 1180px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1.2rem;
+            flex-wrap: wrap;
+        }
+        .admin-topbar a,
+        .admin-topbar button {
+            color: #fff;
+        }
+        .admin-nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .admin-shell {
+            max-width: 1180px;
+            margin: 2.4rem auto 4rem;
+            padding: 0 1.6rem;
+        }
+        .admin-gate {
+            max-width: 520px;
+            margin: 6rem auto;
+            background: #fff;
+            padding: 3rem;
+            border-radius: 1.2rem;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+            text-align: center;
+            display: grid;
+            gap: 1.4rem;
+        }
+        .admin-tabs {
+            display: flex;
+            gap: 0.8rem;
+            flex-wrap: wrap;
+            margin-bottom: 2rem;
+        }
+        .admin-tab {
+            border: 1px solid #d3b9a3;
+            background: #fff;
+            color: #42291f;
+            padding: 0.8rem 1.6rem;
+            border-radius: 2rem;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .admin-tab.is-active {
+            background: #c87e4f;
+            border-color: #c87e4f;
+            color: #fff;
+        }
+        .admin-status {
+            min-height: 2rem;
+            margin-bottom: 1.2rem;
+            font-size: var(--small-font);
+            color: #236341;
+        }
+        .admin-status.is-error {
+            color: #b42318;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1.4rem;
+            margin-bottom: 2rem;
+        }
+        .kpi-card {
+            background: #fff;
+            border-radius: 1rem;
+            padding: 1.6rem;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+        }
+        .kpi-label {
+            font-size: var(--smaller-font);
+            color: #6b584b;
+        }
+        .kpi-value {
+            font-size: 2.4rem;
+            font-weight: 600;
+            color: #2c3034;
+            margin-top: 0.4rem;
+        }
+        .panel {
+            background: #fff;
+            border-radius: 1rem;
+            padding: 2rem;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+            margin-bottom: 2rem;
+            overflow-x: auto;
+        }
+        .panel h2 {
+            font-size: var(--h3-font);
+            margin-bottom: 1.2rem;
+            color: #2c3034;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: var(--small-font);
+        }
+        th, td {
+            text-align: left;
+            padding: 0.9rem 0.8rem;
+            border-bottom: 1px solid #efe5dc;
+            vertical-align: middle;
+        }
+        th {
+            color: #6b584b;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .inline-input {
+            width: 7.5rem;
+            padding: 0.5rem 0.7rem;
+            border: 1px solid #d3b9a3;
+            border-radius: 0.6rem;
+            font: inherit;
+        }
+        .mini-btn {
+            padding: 0.5rem 1rem;
+            border-radius: 1.4rem;
+            border: none;
+            background: #683e29;
+            color: #fff;
+            cursor: pointer;
+            font-size: 1.2rem;
+            margin-right: 0.4rem;
+        }
+        .mini-btn.danger {
+            background: #b42318;
+        }
+        .mini-btn.secondary {
+            background: #e9ddd2;
+            color: #42291f;
+        }
+        .coupon-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.6rem;
+        }
+        .coupon-form input,
+        .coupon-form select {
+            padding: 0.8rem 1rem;
+            border: 1px solid #d3b9a3;
+            border-radius: 0.7rem;
+            font: inherit;
+        }
+        .chart-wrap {
+            width: 100%;
+            overflow-x: auto;
+        }
+        .low-stock-tag {
+            color: #b42318;
+            font-weight: 600;
+        }
+        .two-col {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.6rem;
+        }
+    </style>
+</head>
+<body>
+    <header class="admin-topbar">
+        <div class="admin-topbar-inner">
+            <a href="index.html" class="logo-content flex">
+                <span class="logo-text">Beverage Empire · Admin</span>
+            </a>
+            <div class="admin-nav-actions">
+                <span id="admin-user-email"></span>
+                <a href="index.html" class="nav-link">Storefront</a>
+                <button type="button" id="admin-signout-btn" class="nav-link login-link" hidden>Sign out</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="admin-shell">
+        <section id="admin-gate" class="admin-gate">
+            <h1 id="gate-title">Admin Sign In</h1>
+            <p id="gate-message">Sign in with your authorized admin Google account to manage orders, inventory, coupons, customers, and sales analytics.</p>
+            <button type="button" id="admin-signin-btn" class="button">Sign in with Google</button>
+            <a href="index.html" class="about-link flex" style="justify-content:center;">Back to Storefront</a>
+        </section>
+
+        <section id="admin-app" hidden>
+            <div class="admin-tabs" role="tablist">
+                <button type="button" class="admin-tab is-active" data-tab="analytics">Sales Analytics</button>
+                <button type="button" class="admin-tab" data-tab="orders">Orders</button>
+                <button type="button" class="admin-tab" data-tab="inventory">Inventory &amp; Menu</button>
+                <button type="button" class="admin-tab" data-tab="coupons">Coupons</button>
+                <button type="button" class="admin-tab" data-tab="customers">Customers</button>
+            </div>
+            <p id="admin-status" class="admin-status" role="status"></p>
+
+            <div id="tab-analytics" class="tab-panel">
+                <div id="kpi-grid" class="kpi-grid"></div>
+                <div class="panel">
+                    <h2>Last 14 Days Revenue</h2>
+                    <div id="revenue-chart" class="chart-wrap"></div>
+                </div>
+                <div class="two-col">
+                    <div class="panel">
+                        <h2>Top Selling Items</h2>
+                        <div id="top-products"></div>
+                    </div>
+                    <div class="panel">
+                        <h2>Low Stock Alerts</h2>
+                        <div id="low-stock-alerts"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-orders" class="tab-panel" hidden>
+                <div class="panel">
+                    <h2>Order Queue</h2>
+                    <div style="margin-bottom:1rem;">
+                        <select id="admin-order-filter" class="inline-input" style="width:auto;">
+                            <option value="">All statuses</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="preparing">Preparing</option>
+                            <option value="ready">Ready</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                            <option value="refunded">Refunded</option>
+                        </select>
+                        <button type="button" id="refresh-orders-btn" class="mini-btn secondary">Refresh</button>
+                    </div>
+                    <div id="orders-table-wrap"></div>
+                </div>
+            </div>
+
+            <div id="tab-inventory" class="tab-panel" hidden>
+                <div class="panel">
+                    <h2>Inventory &amp; Pricing</h2>
+                    <div id="inventory-table-wrap"></div>
+                </div>
+            </div>
+
+            <div id="tab-coupons" class="tab-panel" hidden>
+                <div class="panel">
+                    <h2>Create Coupon</h2>
+                    <form id="coupon-create-form" class="coupon-form">
+                        <input name="code" required placeholder="CODE (e.g. SAVE20)" maxlength="24">
+                        <select name="type">
+                            <option value="percent">Percent (%)</option>
+                            <option value="flat">Flat (₹)</option>
+                        </select>
+                        <input name="value" type="number" required min="1" max="5000" placeholder="Value">
+                        <input name="maxDiscount" type="number" min="0" placeholder="Max discount ₹">
+                        <input name="minOrderTotal" type="number" min="0" placeholder="Min order ₹">
+                        <input name="usageLimit" type="number" min="0" placeholder="Usage limit">
+                        <input name="description" placeholder="Short description" maxlength="120">
+                        <button type="submit" class="mini-btn">Save Coupon</button>
+                    </form>
+                    <div id="coupons-table-wrap"></div>
+                </div>
+            </div>
+
+            <div id="tab-customers" class="tab-panel" hidden>
+                <div class="panel">
+                    <h2>Customers &amp; Loyalty Balances</h2>
+                    <div id="customers-table-wrap"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="js/admin.js"></script>
+</body>
+</html>

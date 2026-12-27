@@ -5,8 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check site/js/api.js && node --check site/js/firebase-client.js && node --check site/js/script.js && node --check site/js/menu.js && node --check site/js/cart.js && node --check valid.js",
-    "test": "node --test tests/integration.test.js"
+    "check": "node --check server.js && node --check lib/commerce.js && node --check site/js/api.js && node --check site/js/firebase-client.js && node --check site/js/script.js && node --check site/js/menu.js && node --check site/js/cart.js && node --check site/js/admin.js && node --check valid.js",
+    "test": "node --test tests/integration.test.js",
+    "test:e2e": "node tests/browser.e2e.js"
   },
   "engines": {
     "node": ">=22"
@@ -14,5 +15,8 @@
   "dependencies": {
     "express": "^5.1.0",
     "firebase-admin": "^13.4.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
   }
 }

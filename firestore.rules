@@ -1,27 +1,20 @@
 rules_version = '2';
 
 // Assumed Data Model:
-// - products/{productId}: Public menu catalog (server-owned).
-//     Fields: productId (string), name (string), category (string), description (string),
-//             price (number), regularPrice (number), image (string), active (bool), sortOrder (number)
-// - customers/{uid}: Private customer profile owned by uid.
-//     Fields: ownerId (string, immutable == uid), displayName (string <= 60), email (string <= 160),
-//             phone (string <= 20), orderCount (number, server-maintained), lastOrderAt (string <= 40, server-maintained),
-//             updatedAt (string <= 40)
+// - products/{productId}: Public menu catalog & stock (server-owned).
+// - customers/{uid}: Private customer profile owned by uid; orderCount, loyaltyPoints, lastOrderAt, email are server-maintained.
 // - carts/{uid}: Private active shopping cart owned by uid for cross-tab/cross-device sync.
-//     Fields: ownerId (string, immutable == uid), items (map <= 25 entries), updatedAt (string <= 40)
-// - orders/{orderId}: Server-verified order record owned by ownerId (server-only writes).
-//     Fields: orderId (string), ownerId (string), customerEmail (string), pickupName (string),
-//             items (list), regularTotal (number), discountTotal (number), total (number),
-//             currency ('INR'), status (string), createdAt (string)
+// - orders/{orderId}: Server-verified order record owned by ownerId (server-only writes; owner read).
+// - coupons/{code}: Promotional coupons (server-only).
 // - subscribers/{subscriberId}: Newsletter subscriptions (server-only).
 //
 // Access Matrix:
-// - products/{productId}: get/list: public (menu catalog); create/update/delete: server only (deny).
-// - customers/{uid}: get/list: owner only (uid == request.auth.uid); create: owner with orderCount == 0 & no lastOrderAt;
-//                    update: owner -> displayName, phone, updatedAt only (immutable ownerId, email, orderCount, lastOrderAt); delete: deny.
-// - carts/{uid}: get: owner only; list: deny; create/update: owner with valid items map (<= 25 entries); delete: owner.
+// - products/{productId}: get/list: public; create/update/delete: server only (deny).
+// - customers/{uid}: get: owner only; list: deny; create: owner (orderCount == 0, loyaltyPoints == 0, no lastOrderAt, verified email);
+//                    update: owner -> displayName, phone, updatedAt only; delete: deny.
+// - carts/{uid}: get: owner only; list: deny; create/update: owner with valid items map (<= 25 entries, ISO updatedAt); delete: owner.
 // - orders/{orderId}: get/list: owner only (resource.data.ownerId == request.auth.uid); create/update/delete: server only (deny).
+// - coupons/{code}: all denied (server only).
 // - subscribers/{subscriberId}: all denied (server only).
 
 service cloud.firestore {
@@ -54,23 +47,30 @@ service cloud.firestore {
 
     function isValidPhone(phone) {
       return phone is string
-        && (phone.size() == 0 || (phone.size() >= 8 && phone.size() <= 20 && phone.matches("^[+]?[0-9 -]{8,20}$")));
+        && (phone.size() == 0 || (phone.size() >= 8 && phone.size() <= 18 && phone.matches("^[+]?[0-9][0-9 -]{7,17}$")));
+    }
+
+    function isIsoTimestamp(ts) {
+      return ts is string
+        && ts.size() >= 20
+        && ts.size() <= 40
+        && ts.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}.*Z$");
     }
 
     function isValidCustomer(data, userId) {
-      return hasOnlyAllowedFields(['ownerId', 'displayName', 'email', 'phone', 'orderCount', 'lastOrderAt', 'updatedAt'])
+      return hasOnlyAllowedFields(['ownerId', 'displayName', 'email', 'phone', 'orderCount', 'loyaltyPoints', 'lastOrderAt', 'updatedAt'])
         && hasRequiredFields(['ownerId', 'displayName', 'updatedAt'])
         && data.ownerId is string
         && data.ownerId == userId
         && data.displayName is string
         && data.displayName.size() >= 1
         && data.displayName.size() <= 60
-        && data.updatedAt is string
-        && data.updatedAt.size() <= 40
+        && isIsoTimestamp(data.updatedAt)
         && (!('email' in data) || data.email == '' || isValidEmail(data.email))
         && (!('phone' in data) || isValidPhone(data.phone))
-        && (!('orderCount' in data) || (data.orderCount is number && data.orderCount >= 0))
-        && (!('lastOrderAt' in data) || (data.lastOrderAt is string && data.lastOrderAt.size() <= 40));
+        && (!('orderCount' in data) || (data.orderCount is int && data.orderCount >= 0))
+        && (!('loyaltyPoints' in data) || (data.loyaltyPoints is int && data.loyaltyPoints >= 0))
+        && (!('lastOrderAt' in data) || isIsoTimestamp(data.lastOrderAt));
     }
 
     function isValidCart(data, userId) {
@@ -80,8 +80,7 @@ service cloud.firestore {
         && data.ownerId == userId
         && data.items is map
         && data.items.size() <= 25
-        && data.updatedAt is string
-        && data.updatedAt.size() <= 40;
+        && isIsoTimestamp(data.updatedAt);
     }
 
     match /products/{productId} {
@@ -95,11 +94,12 @@ service cloud.firestore {
       allow create: if isOwner(uid)
         && isValidCustomer(request.resource.data, uid)
         && request.resource.data.get('orderCount', 0) == 0
+        && request.resource.data.get('loyaltyPoints', 0) == 0
         && !('lastOrderAt' in request.resource.data)
-        && (!('email' in request.resource.data) || request.resource.data.email == '' || (request.auth.token.email_verified == true && request.resource.data.email == request.auth.token.email));
+        && (!('email' in request.resource.data) || request.resource.data.email == '' || (request.auth.token.get('email_verified', false) == true && request.resource.data.email == request.auth.token.get('email', '')));
       allow update: if isOwner(uid)
         && isValidCustomer(request.resource.data, uid)
-        && areImmutableFieldsUnchanged(['ownerId', 'email', 'orderCount', 'lastOrderAt'])
+        && areImmutableFieldsUnchanged(['ownerId', 'email', 'orderCount', 'loyaltyPoints', 'lastOrderAt'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'phone', 'updatedAt']);
       allow delete: if false;
     }
@@ -117,6 +117,10 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
       allow create, update, delete: if false;
+    }
+
+    match /coupons/{code} {
+      allow read, write: if false;
     }
 
     match /subscribers/{subscriberId} {

@@ -12,11 +12,13 @@ import {
   query,
   where,
 } from './firebase-client.js';
+import { apiUrl } from './api.js';
 
 (() => {
   const cart = document.querySelector('#cart');
   const historyPanel = document.querySelector('#order-history');
   const historyNote = document.querySelector('#order-history-note');
+  const loyaltyBanner = document.querySelector('#loyalty-banner');
   const action = cart.querySelector('#cart-action');
   const details = cart.querySelector('details');
   const checkout = cart.querySelector('#checkout');
@@ -24,6 +26,12 @@ import {
   const form = orderDialog.querySelector('form');
   const pickupInput = form.elements.pickup;
   const phoneInput = form.elements.phone;
+  const paymentSelect = form.elements.paymentMethod;
+  const couponInput = form.elements.coupon;
+  const applyCouponBtn = orderDialog.querySelector('#apply-coupon-btn');
+  const couponStatus = orderDialog.querySelector('#coupon-status');
+  const redeemInput = form.elements.redeemPoints;
+  const redeemHint = orderDialog.querySelector('#redeem-hint');
   const closeOrder = orderDialog.querySelector('#close-order');
   const submitOrderBtn = form.querySelector('[type=submit]');
   const orderError = orderDialog.querySelector('#order-error');
@@ -33,6 +41,7 @@ import {
 
   // Shared-device privacy: remove legacy order history PII from localStorage immediately.
   const CART_KEY = 'beverage-empire.cart.v2';
+  const CHECKOUT_KEY = 'beverage-empire.checkout-key.v1'; // Non-PII idempotency key preserved across refreshes.
   try {
     localStorage.removeItem('beverage-empire.orders.v1');
     localStorage.removeItem('beverage-empire.cart.v1');
@@ -40,28 +49,63 @@ import {
     // Ignore storage errors.
   }
 
-  // Real-time cross-tab cart synchronization (BroadcastChannel + storage event fallback).
   const channel = typeof BroadcastChannel !== 'undefined'
     ? new BroadcastChannel('beverage-empire-cart')
     : null;
+
+  const STATUS_STEPS = ['confirmed', 'preparing', 'ready', 'completed'];
 
   let products = [];
   let controlsByProductId = new Map();
   let quantities = readLocalCart();
   let cleared = null;
   let currentUser = null;
+  let customerProfile = { loyaltyPoints: 0 };
+  let appPaymentMode = 'sandbox';
+  let razorpayKeyId = null;
+  let appliedCoupon = null;
   let unsubCart = null;
   let unsubOrders = null;
+  let unsubCustomer = null;
   let remoteSyncReady = false;
   let ignoreNextRemoteEcho = false;
-  let checkoutIdempotencyKey = null;
   let isSubmittingOrder = false;
 
-  function createIdempotencyKey() {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-      return `ord_${crypto.randomUUID()}`;
+  function computeCartHash(qtyObj) {
+    return Object.entries(sanitizeQuantities(qtyObj))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${k}:${v}`)
+      .join('|');
+  }
+
+  function getOrCreateCheckoutKey() {
+    const hash = computeCartHash(quantities);
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(CHECKOUT_KEY) || 'null');
+      if (saved && saved.cartHash === hash && typeof saved.key === 'string' && saved.key.length >= 8) {
+        return saved.key;
+      }
+    } catch {
+      // Fall through to generate a new key.
     }
-    return `ord_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    const key =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? `ord_${crypto.randomUUID()}`
+        : `ord_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    try {
+      sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify({ key, cartHash: hash }));
+    } catch {
+      // Ignore storage errors.
+    }
+    return key;
+  }
+
+  function clearCheckoutKey() {
+    try {
+      sessionStorage.removeItem(CHECKOUT_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
   }
 
   function sanitizeQuantities(raw) {
@@ -93,7 +137,7 @@ import {
         localStorage.setItem(CART_KEY, JSON.stringify(clean));
       }
     } catch {
-      // Storage may be unavailable.
+      // Ignore storage errors.
     }
     if (broadcast && channel) {
       channel.postMessage({ type: 'cart-updated', items: clean });
@@ -120,7 +164,12 @@ import {
   }
 
   function applyCartChange(nextQty, { syncRemote = true, broadcast = true } = {}) {
+    const prevHash = computeCartHash(quantities);
     quantities = sanitizeQuantities(nextQty);
+    if (computeCartHash(quantities) !== prevHash) {
+      appliedCoupon = null;
+      if (couponStatus) couponStatus.textContent = '';
+    }
     writeLocalCart(quantities, broadcast);
     render();
     if (syncRemote && currentUser) {
@@ -128,7 +177,6 @@ import {
     }
   }
 
-  // Listen to other browser tabs on the same device.
   if (channel) {
     channel.addEventListener('message', (event) => {
       if (event.data?.type === 'cart-updated') {
@@ -154,6 +202,13 @@ import {
   });
 
   function clearPrivateUiState() {
+    customerProfile = { loyaltyPoints: 0 };
+    appliedCoupon = null;
+    clearCheckoutKey();
+    if (loyaltyBanner) {
+      loyaltyBanner.textContent = '';
+      loyaltyBanner.hidden = true;
+    }
     if (historyPanel) {
       historyPanel.hidden = true;
       historyPanel.open = false;
@@ -161,11 +216,13 @@ import {
       if (ul) ul.replaceChildren();
     }
     if (historyNote) {
-      historyNote.textContent = 'Sign in with Google to view your private order history.';
+      historyNote.textContent = 'Sign in with Google to view your private order history and rewards.';
       historyNote.hidden = false;
     }
     if (pickupInput) pickupInput.value = '';
     if (phoneInput) phoneInput.value = '';
+    if (couponInput) couponInput.value = '';
+    if (redeemInput) redeemInput.value = '0';
     if (orderAccount) orderAccount.textContent = '';
     if (orderReceipt) orderReceipt.hidden = true;
   }
@@ -188,7 +245,8 @@ import {
         el.onclick = () => {
           cleared = null;
           const next = { ...quantities };
-          const updated = Math.max(0, Math.min(99, (next[product.productId] || 0) + delta));
+          const maxStock = Number.isFinite(Number(product.stock)) ? Number(product.stock) : 99;
+          const updated = Math.max(0, Math.min(99, maxStock, (next[product.productId] || 0) + delta));
           if (updated === 0) delete next[product.productId];
           else next[product.productId] = updated;
           applyCartChange(next);
@@ -207,52 +265,112 @@ import {
     render();
   }
 
-  function render() {
-    const rows = [];
-    let savings = 0;
-    let total = 0;
+  function computeCartTotals() {
+    let subtotal = 0;
+    let itemSavings = 0;
     let units = 0;
+    const rows = [];
 
     for (const product of products) {
       const qty = quantities[product.productId] || 0;
+      const stock = Number.isFinite(Number(product.stock)) ? Number(product.stock) : 99;
       const ctrl = controlsByProductId.get(product.productId);
       if (ctrl) {
         ctrl.minus.hidden = ctrl.count.hidden = qty === 0;
         ctrl.count.textContent = String(qty);
-        ctrl.plus.textContent = qty ? '+' : 'Add to cart';
-        ctrl.plus.disabled = qty >= 99;
+        if (stock === 0) {
+          ctrl.plus.textContent = 'Out of stock';
+          ctrl.plus.disabled = true;
+        } else {
+          ctrl.plus.textContent = qty ? '+' : 'Add to cart';
+          ctrl.plus.disabled = qty >= Math.min(99, stock);
+        }
       }
       if (qty > 0) {
-        const subtotal = qty * product.price;
-        total += subtotal;
-        savings += qty * Math.max(0, product.regularPrice - product.price);
+        const lineSubtotal = qty * product.price;
+        subtotal += lineSubtotal;
+        itemSavings += qty * Math.max(0, product.regularPrice - product.price);
         units += qty;
 
         const row = document.createElement('li');
         const amount = document.createElement('b');
-        amount.textContent = money(subtotal);
+        amount.textContent = money(lineSubtotal);
         row.append(`${product.name} × ${qty}`, amount);
         rows.push(row);
       }
     }
 
-    cart.hidden = !units && !cleared;
-    checkout.hidden = details.hidden = !units;
-    details.querySelector('ul').replaceChildren(...rows);
-    details.querySelector('.cart-savings').textContent = `Estimated savings ${money(savings)}`;
+    const couponDiscount = appliedCoupon ? Math.min(appliedCoupon.discount, subtotal) : 0;
+    const afterCoupon = Math.max(0, subtotal - couponDiscount);
+    const availablePts = Math.max(0, Math.floor(Number(customerProfile?.loyaltyPoints || 0)));
+    const requestedPts = Math.max(0, Math.floor(Number(redeemInput?.value || 0)));
+    const loyaltyDiscount = Math.min(requestedPts, availablePts, afterCoupon);
+    const total = Math.max(0, afterCoupon - loyaltyDiscount);
+    const totalSavings = itemSavings + couponDiscount + loyaltyDiscount;
+
+    return { subtotal, itemSavings, couponDiscount, loyaltyDiscount, totalSavings, total, units, rows, availablePts };
+  }
+
+  function render() {
+    const calc = computeCartTotals();
+    cart.hidden = !calc.units && !cleared;
+    checkout.hidden = details.hidden = !calc.units;
+    details.querySelector('ul').replaceChildren(...calc.rows);
+    details.querySelector('.cart-savings').textContent = `Estimated savings ${money(calc.itemSavings)}`;
     action.textContent = cleared ? 'Undo clear' : 'Clear cart';
     cart.querySelector('strong').textContent = cleared
       ? 'Cart cleared'
-      : `Cart · ${units} ${units === 1 ? 'item' : 'items'} · ${money(total)}`;
+      : `Cart · ${calc.units} ${calc.units === 1 ? 'item' : 'items'} · ${money(calc.total)}`;
 
-    if (units && !orderReceipt.hidden) {
-      // Keep confirmation visible only until reopened.
-    } else if (units) {
-      orderDialog.querySelector('ul').replaceChildren(...rows.map((r) => r.cloneNode(true)));
-      orderDialog.querySelector('#order-total').textContent = `Estimated total ${money(total)}`;
-      orderDialog.querySelector('.cart-savings').textContent =
-        `Estimated savings ${money(savings)} (final prices verified on order confirmation)`;
+    if (redeemHint) {
+      redeemHint.textContent = `${calc.availablePts} pts available (1 pt = ₹1 off)`;
     }
+    if (redeemInput) {
+      redeemInput.max = String(calc.availablePts);
+    }
+
+    if (loyaltyBanner) {
+      if (currentUser) {
+        loyaltyBanner.textContent = `Rewards balance: ${calc.availablePts} pts (earn 1 pt per ₹10 spent)`;
+        loyaltyBanner.hidden = false;
+      } else {
+        loyaltyBanner.hidden = true;
+      }
+    }
+
+    if (calc.units && orderReceipt.hidden) {
+      orderDialog.querySelector('ul').replaceChildren(...calc.rows.map((r) => r.cloneNode(true)));
+      orderDialog.querySelector('#order-total').textContent = `Estimated total ${money(calc.total)}`;
+      const parts = [];
+      if (calc.itemSavings > 0) parts.push(`Menu savings ${money(calc.itemSavings)}`);
+      if (calc.couponDiscount > 0) parts.push(`Coupon ${appliedCoupon.code}: −${money(calc.couponDiscount)}`);
+      if (calc.loyaltyDiscount > 0) parts.push(`Points redeemed: −${money(calc.loyaltyDiscount)}`);
+      orderDialog.querySelector('.cart-savings').textContent = parts.length
+        ? `${parts.join(' · ')} (verified at checkout)`
+        : 'Final prices verified on order confirmation';
+    }
+  }
+
+  function buildStatusTimeline(status) {
+    const wrap = document.createElement('div');
+    wrap.className = 'status-timeline';
+    if (status === 'cancelled' || status === 'refunded') {
+      const chip = document.createElement('span');
+      chip.className = `status-pill is-${status}`;
+      chip.textContent = status === 'refunded' ? 'Refunded' : 'Cancelled';
+      wrap.append(chip);
+      return wrap;
+    }
+    const activeIndex = STATUS_STEPS.indexOf(status);
+    for (let i = 0; i < STATUS_STEPS.length; i++) {
+      const step = document.createElement('span');
+      step.className = 'status-step';
+      if (i <= activeIndex) step.classList.add('is-done');
+      if (i === activeIndex) step.classList.add('is-current');
+      step.textContent = STATUS_STEPS[i];
+      wrap.append(step);
+    }
+    return wrap;
   }
 
   function renderOrderHistory(orders) {
@@ -282,7 +400,7 @@ import {
       const head = document.createElement('div');
       head.className = 'order-history-head';
       const nameEl = document.createElement('strong');
-      nameEl.textContent = `${entry.pickupName} · ${entry.status}`;
+      nameEl.textContent = `${entry.pickupName}`;
       const dateEl = document.createElement('span');
       dateEl.textContent = new Date(entry.createdAt).toLocaleString('en-IN', {
         dateStyle: 'medium',
@@ -290,20 +408,50 @@ import {
       });
       head.append(nameEl, dateEl);
 
+      const timeline = buildStatusTimeline(entry.status || 'confirmed');
+
       const itemsLine = document.createElement('p');
       itemsLine.className = 'order-history-items';
       itemsLine.textContent = (entry.items || [])
         .map((item) => `${item.name} × ${item.quantity}`)
         .join(', ');
 
+      const payLabel = entry.payment?.status ? ` · Payment: ${entry.payment.status.replace('_', ' ')}` : '';
       const totalLine = document.createElement('p');
       totalLine.className = 'order-history-total';
       totalLine.textContent =
         `Total ${money(entry.total)}` +
         (entry.discountTotal > 0 ? ` · Saved ${money(entry.discountTotal)}` : '') +
+        (entry.loyaltyPointsEarned > 0 ? ` · +${entry.loyaltyPointsEarned} pts` : '') +
+        payLabel +
         ` · #${String(entry.orderId || '').slice(0, 8)}`;
 
-      li.append(head, itemsLine, totalLine);
+      li.append(head, timeline, itemsLine, totalLine);
+
+      if (entry.status === 'confirmed') {
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'cancel-order-btn';
+        cancelBtn.textContent = 'Cancel order';
+        cancelBtn.onclick = async () => {
+          cancelBtn.disabled = true;
+          cancelBtn.textContent = 'Cancelling…';
+          try {
+            const res = await authedFetch(`/api/orders/${encodeURIComponent(entry.orderId)}/cancel`, {
+              method: 'POST',
+              body: JSON.stringify({ reason: 'Cancelled by customer' }),
+            });
+            const payload = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(payload.error || 'Could not cancel order.');
+            window.dispatchEvent(new CustomEvent('beverage:refresh-menu'));
+          } catch (err) {
+            cancelBtn.disabled = false;
+            cancelBtn.textContent = err.message || 'Cancel failed';
+          }
+        };
+        li.append(cancelBtn);
+      }
+
       return li;
     });
     ul.replaceChildren(...cards);
@@ -315,8 +463,7 @@ import {
       orderError.hidden = true;
       return;
     }
-    const text = document.createTextNode(message + ' ');
-    orderError.append(text);
+    orderError.append(document.createTextNode(message + ' '));
     if (openInBrowserUrl) {
       const link = document.createElement('a');
       link.href = openInBrowserUrl;
@@ -326,6 +473,64 @@ import {
       orderError.append(link);
     }
     orderError.hidden = false;
+  }
+
+  if (applyCouponBtn) {
+    applyCouponBtn.onclick = async () => {
+      const code = (couponInput?.value || '').trim().toUpperCase();
+      if (!code) {
+        appliedCoupon = null;
+        couponStatus.textContent = '';
+        render();
+        return;
+      }
+      const { subtotal } = computeCartTotals();
+      applyCouponBtn.disabled = true;
+      couponStatus.textContent = 'Checking coupon…';
+      couponStatus.classList.remove('is-error');
+      try {
+        const res = await fetch(apiUrl('/api/coupons/validate'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code, subtotal }),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(payload.error || 'Invalid coupon.');
+        appliedCoupon = payload.coupon;
+        couponStatus.textContent = `${appliedCoupon.code} applied: −${money(appliedCoupon.discount)}`;
+        render();
+      } catch (err) {
+        appliedCoupon = null;
+        couponStatus.textContent = err.message || 'Could not apply coupon.';
+        couponStatus.classList.add('is-error');
+        render();
+      } finally {
+        applyCouponBtn.disabled = false;
+      }
+    };
+  }
+
+  if (redeemInput) {
+    redeemInput.addEventListener('input', render);
+  }
+
+  function configurePaymentOptions() {
+    if (!paymentSelect) return;
+    const rzpOpt = paymentSelect.querySelector('option[value="razorpay"]');
+    const sbxOpt = paymentSelect.querySelector('option[value="sandbox_card"]');
+    if (rzpOpt) rzpOpt.hidden = appPaymentMode !== 'razorpay';
+    if (sbxOpt) sbxOpt.hidden = appPaymentMode === 'razorpay';
+  }
+
+  async function loadRazorpayScript() {
+    if (window.Razorpay) return;
+    await new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('Could not load Razorpay checkout.'));
+      document.head.append(script);
+    });
   }
 
   checkout.onclick = async () => {
@@ -349,7 +554,8 @@ import {
       }
     }
 
-    checkoutIdempotencyKey = checkoutIdempotencyKey || createIdempotencyKey();
+    configurePaymentOptions();
+    getOrCreateCheckoutKey();
     orderDialog.querySelector('h2').textContent = 'Review your order';
     orderAccount.textContent = `Signed in as ${currentUser.email || currentUser.displayName || 'your account'}`;
     if (!pickupInput.value && currentUser.displayName) {
@@ -357,6 +563,9 @@ import {
     }
     pickupInput.parentElement.hidden = false;
     phoneInput.parentElement.hidden = false;
+    if (paymentSelect) paymentSelect.parentElement.hidden = false;
+    const extras = orderDialog.querySelector('.checkout-extras');
+    if (extras) extras.hidden = false;
     submitOrderBtn.hidden = false;
     submitOrderBtn.disabled = false;
     submitOrderBtn.textContent = 'Place order';
@@ -369,7 +578,6 @@ import {
   orderDialog.onclose = () => {
     setError('');
     orderReceipt.hidden = true;
-    checkoutIdempotencyKey = null;
     isSubmittingOrder = false;
     if (cart.hidden) document.querySelector('#drink-search')?.focus();
   };
@@ -385,6 +593,9 @@ import {
 
     const pickupName = pickupInput.value.trim();
     const phone = phoneInput.value.trim();
+    const paymentMethod = paymentSelect ? paymentSelect.value : 'pickup';
+    const couponCode = appliedCoupon ? appliedCoupon.code : '';
+    const redeemPoints = Math.max(0, Math.floor(Number(redeemInput?.value || 0)));
     const items = Object.entries(quantities)
       .filter(([, qty]) => qty > 0)
       .map(([productId, quantity]) => ({ productId, quantity }));
@@ -399,36 +610,63 @@ import {
       return;
     }
 
-    if (!checkoutIdempotencyKey) {
-      checkoutIdempotencyKey = createIdempotencyKey();
-    }
-
+    const idempotencyKey = getOrCreateCheckoutKey();
     isSubmittingOrder = true;
     submitOrderBtn.disabled = true;
     submitOrderBtn.textContent = 'Verifying prices…';
+
     try {
-      // Send ONLY product IDs and quantities — server verifies every price and discount.
-      // Idempotency-Key prevents duplicate orders on retries or accidental double-clicks.
+      let razorpayPayload = {};
+      if (paymentMethod === 'razorpay') {
+        const initRes = await authedFetch('/api/payments/create-order', {
+          method: 'POST',
+          body: JSON.stringify({ items, couponCode, redeemPoints }),
+        });
+        const initData = await initRes.json().catch(() => ({}));
+        if (!initRes.ok) throw new Error(initData.error || 'Could not initialize payment.');
+        await loadRazorpayScript();
+        razorpayPayload = await new Promise((resolve, reject) => {
+          const rzp = new window.Razorpay({
+            key: initData.keyId || razorpayKeyId,
+            amount: initData.amountPaise,
+            currency: initData.currency,
+            name: 'Beverage Empire',
+            description: 'Cafe order',
+            order_id: initData.gatewayOrderId,
+            prefill: { name: pickupName, email: currentUser.email || '', contact: phone },
+            handler: (resp) =>
+              resolve({
+                razorpayOrderId: resp.razorpay_order_id,
+                razorpayPaymentId: resp.razorpay_payment_id,
+                razorpaySignature: resp.razorpay_signature,
+              }),
+            modal: { ondismiss: () => reject(new Error('Payment cancelled.')) },
+          });
+          rzp.open();
+        });
+      }
+
       const res = await authedFetch('/api/orders', {
         method: 'POST',
-        headers: { 'Idempotency-Key': checkoutIdempotencyKey },
+        headers: { 'Idempotency-Key': idempotencyKey },
         body: JSON.stringify({
           items,
           pickupName,
           phone,
-          idempotencyKey: checkoutIdempotencyKey,
+          paymentMethod,
+          couponCode,
+          redeemPoints,
+          idempotencyKey,
+          ...razorpayPayload,
         }),
       });
       const payload = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(payload.error || 'Could not place order.');
-      }
+      if (!res.ok) throw new Error(payload.error || 'Could not place order.');
 
       const confirmed = payload.order;
-      const heading = payload.duplicate
+      orderDialog.querySelector('h2').textContent = payload.duplicate
         ? `Order already confirmed for ${confirmed.pickupName}`
         : `Order confirmed for ${confirmed.pickupName}`;
-      orderDialog.querySelector('h2').textContent = heading;
       orderDialog.querySelector('ul').replaceChildren(
         ...confirmed.items.map((item) => {
           const li = document.createElement('li');
@@ -440,20 +678,29 @@ import {
       );
       orderDialog.querySelector('#order-total').textContent = `Verified total ${money(confirmed.total)}`;
       orderDialog.querySelector('.cart-savings').textContent =
-        confirmed.discountTotal > 0 ? `Verified savings ${money(confirmed.discountTotal)}` : 'No discounts applied';
+        (confirmed.discountTotal > 0 ? `Verified savings ${money(confirmed.discountTotal)}` : 'No discounts applied') +
+        (confirmed.loyaltyPointsEarned > 0 ? ` · Earned +${confirmed.loyaltyPointsEarned} pts` : '');
       orderReceipt.textContent =
-        `Order ID: ${confirmed.orderId} · Status: ${confirmed.status}` +
+        `Order ID: ${confirmed.orderId} · Status: ${confirmed.status} · Payment: ${confirmed.payment?.status || 'pending'}` +
         (payload.duplicate ? ' (duplicate request safely ignored)' : '');
       orderReceipt.hidden = false;
 
       pickupInput.parentElement.hidden = true;
       phoneInput.parentElement.hidden = true;
+      if (paymentSelect) paymentSelect.parentElement.hidden = true;
+      const extras = orderDialog.querySelector('.checkout-extras');
+      if (extras) extras.hidden = true;
       submitOrderBtn.hidden = true;
       closeOrder.textContent = 'Done';
 
-      checkoutIdempotencyKey = null;
+      clearCheckoutKey();
+      appliedCoupon = null;
+      if (couponInput) couponInput.value = '';
+      if (couponStatus) couponStatus.textContent = '';
+      if (redeemInput) redeemInput.value = '0';
       cleared = null;
       applyCartChange({}, { syncRemote: false, broadcast: true });
+      window.dispatchEvent(new CustomEvent('beverage:refresh-menu'));
       closeOrder.focus();
     } catch (err) {
       setError(err.message || 'Unable to place order right now.');
@@ -481,14 +728,8 @@ import {
     attachItemControls();
   }
 
-  window.addEventListener('beverage:menu-ready', (event) => {
-    hydrateMenu(event.detail?.products);
-  });
-
-  // Fix loading race: if menu.js finished before this module loaded, hydrate immediately.
-  if (window.__BEVERAGE_MENU__?.products) {
-    hydrateMenu(window.__BEVERAGE_MENU__.products);
-  }
+  window.addEventListener('beverage:menu-ready', (event) => hydrateMenu(event.detail?.products));
+  if (window.__BEVERAGE_MENU__?.products) hydrateMenu(window.__BEVERAGE_MENU__.products);
 
   window.addEventListener('beverage:sign-out', () => {
     writeLocalCart({}, true);
@@ -499,14 +740,19 @@ import {
     render();
   });
 
-  // Wire auth-gated Firestore listeners for cross-device cart and private order history.
   getFirebase()
-    .then(({ auth, db }) => {
+    .then(({ auth, db, config }) => {
+      appPaymentMode = config.paymentMode || 'sandbox';
+      razorpayKeyId = config.razorpayKeyId || null;
+      configurePaymentOptions();
+
       onAuthStateChanged(auth, (user) => {
         unsubCart?.();
         unsubCart = null;
         unsubOrders?.();
         unsubOrders = null;
+        unsubCustomer?.();
+        unsubCustomer = null;
         remoteSyncReady = false;
         currentUser = user;
 
@@ -516,7 +762,15 @@ import {
           return;
         }
 
-        // Sync active cart from Firestore (and push local guest items on first sign-in if remote is empty).
+        unsubCustomer = onSnapshot(
+          doc(db, 'customers', user.uid),
+          (snap) => {
+            customerProfile = snap.exists() ? snap.data() : { loyaltyPoints: 0 };
+            render();
+          },
+          () => { /* Non-fatal if profile doc does not exist yet. */ }
+        );
+
         const cartPath = `carts/${user.uid}`;
         unsubCart = onSnapshot(
           doc(db, 'carts', user.uid),
@@ -545,11 +799,7 @@ import {
           (err) => handleFirestoreError(err, OperationType.GET, cartPath)
         );
 
-        // Private order history listener strictly filtered by ownerId == user.uid.
-        const ordersQuery = query(
-          collection(db, 'orders'),
-          where('ownerId', '==', user.uid)
-        );
+        const ordersQuery = query(collection(db, 'orders'), where('ownerId', '==', user.uid));
         unsubOrders = onSnapshot(
           ordersQuery,
           (snap) => {
@@ -563,7 +813,5 @@ import {
         );
       });
     })
-    .catch((err) => {
-      console.error('Firebase initialization failed:', err);
-    });
+    .catch((err) => console.error('Firebase initialization failed:', err));
 })();

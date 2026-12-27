@@ -16,6 +16,7 @@ import { apiUrl, resolveSiteAsset } from './api.js';
       card.className = 'menu-item flex';
       card.dataset.category = product.category;
       card.dataset.productId = product.productId;
+      if (product.stock === 0) card.classList.add('is-out-of-stock');
 
       const img = document.createElement('img');
       img.src = resolveSiteAsset(product.image);
@@ -29,11 +30,23 @@ import { apiUrl, resolveSiteAsset } from './api.js';
       title.className = 'menuItem-topic';
       title.textContent = product.name;
 
+      const stockBadge = document.createElement('span');
+      stockBadge.className = 'stock-badge';
+      if (product.stock === 0) {
+        stockBadge.classList.add('is-out');
+        stockBadge.textContent = 'Out of stock';
+      } else if (product.lowStock) {
+        stockBadge.classList.add('is-low');
+        stockBadge.textContent = `Only ${product.stock} left`;
+      } else {
+        stockBadge.textContent = 'In stock';
+      }
+
       const desc = document.createElement('p');
       desc.className = 'menuItem-des';
       desc.textContent = product.description;
 
-      details.append(title, desc);
+      details.append(title, stockBadge, desc);
 
       const priceBox = document.createElement('div');
       priceBox.className = 'menuItem-price flex';
@@ -67,7 +80,6 @@ import { apiUrl, resolveSiteAsset } from './api.js';
     list.replaceChildren(...cards.map((c) => c.item));
     update();
 
-    // Persist latest catalog snapshot on window so cart.js can never miss the ready event.
     window.__BEVERAGE_MENU__ = { products };
     window.dispatchEvent(new CustomEvent('beverage:menu-ready', { detail: { products } }));
   }
@@ -114,6 +126,8 @@ import { apiUrl, resolveSiteAsset } from './api.js';
       results.textContent = 'Unable to load the menu right now. Please refresh to try again.';
     }
   }
+
+  window.addEventListener('beverage:refresh-menu', loadProducts);
 
   search.addEventListener('input', update);
   category.addEventListener('change', update);

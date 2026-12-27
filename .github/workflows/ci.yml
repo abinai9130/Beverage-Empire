@@ -21,8 +21,8 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
+      - name: Install dependencies (reproducible lockfile)
+        run: npm ci --no-audit --no-fund
 
       - name: Check JavaScript syntax
         run: npm run check
@@ -42,6 +42,7 @@ jobs:
               ("index1.html", Path(".")),
               ("site/index.html", Path("site")),
               ("site/privacy.html", Path("site")),
+              ("site/admin.html", Path("site")),
           ]
 
           forbidden = (
@@ -117,7 +118,7 @@ jobs:
           python3 - <<'EOF'
           import json
           from pathlib import Path
-          for jf in ("package.json", "firebase-blueprint.json", "firebase-applet-config.json"):
+          for jf in ("package.json", "package-lock.json", "firebase-blueprint.json", "firebase-applet-config.json"):
               json.loads(Path(jf).read_text(encoding="utf-8"))
               print(f"OK: parsed {jf}")
           try:

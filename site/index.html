@@ -34,6 +34,7 @@
                                     <li><a href="#about" class="nav-link">about</a></li>
                                     <li><a href="#menu" class="nav-link">menu</a></li>
                                     <li><a href="#review" class="nav-link">review</a></li>
+                                    <li id="admin-nav-link" hidden><a href="admin.html" class="nav-link">admin</a></li>
                                     <li class="auth-nav-item"><span id="auth-user-label" class="auth-user-label" hidden></span><button type="button" id="auth-action-btn" class="nav-link login-link">Sign in</button></li>
                             </ul>
 
@@ -189,7 +190,8 @@
                                         <p class="cart-savings"></p>
                                     </details>
                                 </aside>
-                                <p id="order-history-note" class="order-history-note">Sign in with Google to view your private order history.</p>
+                                <p id="loyalty-banner" class="loyalty-banner" hidden></p>
+                                <p id="order-history-note" class="order-history-note">Sign in with Google to view your private order history and rewards.</p>
                                 <details id="order-history" hidden>
                                     <summary>Your order history</summary>
                                     <ul aria-label="Your order history"></ul>
@@ -415,11 +417,29 @@
             <ul aria-label="Order items"></ul>
             <p class="cart-savings"></p>
             <strong id="order-total"></strong>
+            <div class="checkout-extras">
+                <div class="coupon-row">
+                    <input name="coupon" type="text" maxlength="24" placeholder="Coupon code (e.g. WELCOME10)" aria-label="Coupon code">
+                    <button type="button" id="apply-coupon-btn">Apply</button>
+                </div>
+                <p id="coupon-status" class="coupon-status" role="status"></p>
+                <label class="redeem-label">Redeem loyalty points
+                    <input name="redeemPoints" type="number" min="0" step="1" value="0">
+                    <span id="redeem-hint" class="redeem-hint">0 pts available (1 pt = ₹1 off)</span>
+                </label>
+            </div>
+            <label>Payment method
+                <select name="paymentMethod" class="payment-select">
+                    <option value="pickup">Pay at Pickup</option>
+                    <option value="sandbox_card">Test Card Payment (Sandbox)</option>
+                    <option value="razorpay" hidden>Online Payment (Razorpay)</option>
+                </select>
+            </label>
             <label>Pickup name
                 <input name="pickup" required maxlength="60" pattern=".*\S.*" autocomplete="name" autofocus>
             </label>
             <label>Phone number (optional)
-                <input name="phone" type="tel" maxlength="20" placeholder="+91 98765 43210" autocomplete="tel">
+                <input name="phone" type="tel" maxlength="18" placeholder="+91 98765 43210" autocomplete="tel">
             </label>
             <div>
                 <button type="button" id="close-order">Back to cart</button>

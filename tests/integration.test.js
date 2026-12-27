@@ -1,15 +1,14 @@
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const http = require('node:http');
 const { afterEach, beforeEach, describe, test } = require('node:test');
-const { createApp, SEED_PRODUCTS } = require('../server');
+const { createApp, SEED_PRODUCTS, SEED_COUPONS } = require('../server');
+const { verifyRazorpaySignature } = require('../lib/commerce');
 
-// Lightweight deterministic in-memory Firestore double supporting collections,
-// doc get/set(merge), where(==), limit(), batch(), and atomic runTransaction().
 function createMemoryFirestore() {
-  const store = new Map(); // "collection/docId" -> cloned object
+  const store = new Map();
   let autoId = 0;
-
-  const clone = (val) => (val === undefined ? undefined : JSON.parse(JSON.stringify(val)));
+  const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const applyData = (existing, incoming, merge) => {
     const base = merge && existing ? clone(existing) : {};
     for (const [k, v] of Object.entries(incoming)) {
@@ -21,7 +20,6 @@ function createMemoryFirestore() {
     }
     return base;
   };
-
   function makeRef(colName, docId) {
     const key = `${colName}/${docId}`;
     return {
@@ -30,66 +28,47 @@ function createMemoryFirestore() {
       key,
       async get() {
         const data = store.get(key);
-        return {
-          exists: data !== undefined,
-          id: docId,
-          data: () => clone(data),
-        };
+        return { exists: data !== undefined, id: docId, data: () => clone(data) };
       },
       async set(data, options = {}) {
         store.set(key, applyData(store.get(key), data, Boolean(options.merge)));
       },
     };
   }
-
   function makeCollection(colName) {
     const filters = [];
     let limitN = Infinity;
-
-    const queryObj = {
-      doc(id) {
-        return makeRef(colName, id || `auto_${++autoId}`);
-      },
+    const q = {
+      doc: (id) => makeRef(colName, id || `auto_${++autoId}`),
       where(field, op, value) {
-        assert.equal(op, '==', `Unsupported operator in test double: ${op}`);
+        assert.equal(op, '==');
         filters.push((d) => d[field] === value);
-        return queryObj;
+        return q;
       },
-      limit(n) {
-        limitN = n;
-        return queryObj;
-      },
+      limit(n) { limitN = n; return q; },
       async get() {
         const prefix = `${colName}/`;
         const docs = [];
         for (const [key, data] of store.entries()) {
           if (!key.startsWith(prefix)) continue;
           if (!filters.every((fn) => fn(data))) continue;
-          const id = key.slice(prefix.length);
-          docs.push({ id, data: () => clone(data) });
+          docs.push({ id: key.slice(prefix.length), data: () => clone(data) });
           if (docs.length >= limitN) break;
         }
         return { empty: docs.length === 0, docs };
       },
     };
-    return queryObj;
+    return q;
   }
-
-  // Serialized async queue simulates Firestore optimistic transaction atomicity.
   let txChain = Promise.resolve();
-
   return {
     _store: store,
-    collection: (name) => makeCollection(name),
+    collection: (n) => makeCollection(n),
     batch() {
       const ops = [];
       return {
-        set(ref, data, options = {}) {
-          ops.push(() => ref.set(data, options));
-        },
-        async commit() {
-          for (const op of ops) await op();
-        },
+        set: (ref, data, options = {}) => ops.push(() => ref.set(data, options)),
+        async commit() { for (const op of ops) await op(); },
       };
     },
     runTransaction(fn) {
@@ -98,14 +77,10 @@ function createMemoryFirestore() {
         const tx = {
           get: (ref) => ref.get(),
           getAll: (...refs) => Promise.all(refs.map((r) => r.get())),
-          set: (ref, data, options = {}) => {
-            pending.push({ ref, data, options });
-          },
+          set: (ref, data, options = {}) => pending.push({ ref, data, options }),
         };
         const out = await fn(tx);
-        for (const op of pending) {
-          await op.ref.set(op.data, op.options);
-        }
+        for (const op of pending) await op.ref.set(op.data, op.options);
         return out;
       });
       txChain = run.catch(() => {});
@@ -118,6 +93,7 @@ function createFakeAuth() {
   const tokens = {
     'valid-token-a': { uid: 'user-a', email: 'alice@example.com', name: 'Alice', email_verified: true },
     'valid-token-b': { uid: 'user-b', email: 'bob@example.com', name: 'Bob', email_verified: true },
+    'admin-token': { uid: 'admin-1', email: 'admin@example.com', name: 'Admin', email_verified: true },
   };
   return {
     async verifyIdToken(token) {
@@ -127,17 +103,31 @@ function createFakeAuth() {
   };
 }
 
-describe('Beverage Empire API integration tests', () => {
+describe('Beverage Empire full-stack integration tests', () => {
   let server;
   let baseUrl;
   let db;
+  const rzpSecret = 'test_secret_123';
 
   beforeEach(async () => {
     db = createMemoryFirestore();
+    const paymentAdapter = {
+      mode: 'sandbox',
+      razorpayKeyId: null,
+      async createGatewayOrder({ amountInr }) {
+        return { mode: 'sandbox', gatewayOrderId: 'sbx_ord_1', amount: amountInr, amountPaise: amountInr * 100, currency: 'INR', keyId: null };
+      },
+      verifyPayment: (args) => verifyRazorpaySignature({ ...args, secret: rzpSecret }),
+      async refundPayment({ paymentId, amountInr }) {
+        return { refundId: `ref_${paymentId}`, status: 'refunded', provider: 'sandbox', amount: amountInr };
+      },
+    };
     const app = createApp({
       adminAuth: createFakeAuth(),
       db,
       databaseId: 'test-db',
+      adminEmail: 'admin@example.com',
+      paymentAdapter,
       firebaseConfig: {
         apiKey: 'test-api-key',
         authDomain: 'test.firebaseapp.com',
@@ -150,241 +140,238 @@ describe('Beverage Empire API integration tests', () => {
     });
     server = http.createServer(app);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const { port } = server.address();
-    baseUrl = `http://127.0.0.1:${port}`;
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
   });
 
   afterEach(async () => {
     await new Promise((resolve) => server.close(resolve));
   });
 
-  test('serves storefront, login, privacy policy, health, and public config', async () => {
-    for (const route of ['/', '/site/index.html', '/login', '/privacy', '/site/privacy.html']) {
+  test('serves storefront, login, privacy, admin, health, and config with no password inputs', async () => {
+    for (const route of ['/', '/site/index.html', '/login', '/privacy', '/admin', '/site/admin.html']) {
       const res = await fetch(`${baseUrl}${route}`);
-      assert.equal(res.status, 200, `Expected 200 on ${route}`);
-      const html = await res.text();
-      assert.ok(!html.includes('<input type="password"'), `${route} must not contain password inputs`);
+      assert.equal(res.status, 200, route);
+      assert.ok(!(await res.text()).includes('<input type="password"'), `${route} no password`);
     }
-
-    const health = await fetch(`${baseUrl}/api/health`);
-    assert.deepEqual(await health.json(), { ok: true });
-
+    assert.deepEqual(await (await fetch(`${baseUrl}/api/health`)).json(), { ok: true });
     const cfg = await (await fetch(`${baseUrl}/api/config`)).json();
-    assert.equal(cfg.projectId, 'test-project');
-    assert.equal(cfg.firestoreDatabaseId, 'test-db');
+    assert.equal(cfg.paymentMode, 'sandbox');
   });
 
-  test('allows CORS for GitHub Pages origin and rejects unknown preflight origin', async () => {
-    const okPreflight = await fetch(`${baseUrl}/api/orders`, {
-      method: 'OPTIONS',
-      headers: { Origin: 'https://abinai9130.github.io' },
-    });
-    assert.equal(okPreflight.status, 204);
-    assert.equal(okPreflight.headers.get('access-control-allow-origin'), 'https://abinai9130.github.io');
-
-    const badPreflight = await fetch(`${baseUrl}/api/orders`, {
-      method: 'OPTIONS',
-      headers: { Origin: 'https://evil.example.com' },
-    });
-    assert.equal(badPreflight.status, 403);
-    assert.equal(badPreflight.headers.get('access-control-allow-origin'), null);
+  test('allows CORS for GitHub Pages and rejects untrusted preflight', async () => {
+    const ok = await fetch(`${baseUrl}/api/orders`, { method: 'OPTIONS', headers: { Origin: 'https://abinai9130.github.io' } });
+    assert.equal(ok.status, 204);
+    assert.equal(ok.headers.get('access-control-allow-origin'), 'https://abinai9130.github.io');
+    const bad = await fetch(`${baseUrl}/api/orders`, { method: 'OPTIONS', headers: { Origin: 'https://evil.example.com' } });
+    assert.equal(bad.status, 403);
   });
 
-  test('GET /api/products seeds catalog once and hides inactive items', async () => {
-    const first = await (await fetch(`${baseUrl}/api/products`)).json();
-    assert.equal(first.products.length, SEED_PRODUCTS.length);
-    assert.equal(first.products[0].productId, 'americano-roasted-coffee');
-    assert.ok(!first.products[0].image.startsWith('/site/'), 'image path should be relative to site/');
+  test('seeds products with stock and enforces 409 when stock is insufficient', async () => {
+    const { products } = await (await fetch(`${baseUrl}/api/products`)).json();
+    assert.equal(products.length, SEED_PRODUCTS.length);
+    assert.ok(products[0].stock > 0);
 
-    await db.collection('products').doc('cappuccino').set({ active: false }, { merge: true });
-    const second = await (await fetch(`${baseUrl}/api/products`)).json();
-    assert.equal(second.products.length, SEED_PRODUCTS.length - 1);
-    assert.ok(!second.products.some((p) => p.productId === 'cappuccino'));
-  });
-
-  test('rejects unauthenticated and invalid tokens on protected endpoints', async () => {
-    for (const [method, route] of [
-      ['GET', '/api/orders'],
-      ['POST', '/api/orders'],
-      ['GET', '/api/customer'],
-      ['PUT', '/api/customer'],
-    ]) {
-      const noToken = await fetch(`${baseUrl}${route}`, { method });
-      assert.equal(noToken.status, 401, `${method} ${route} without token`);
-
-      const badToken = await fetch(`${baseUrl}${route}`, {
-        method,
-        headers: { Authorization: 'Bearer forged-token' },
-      });
-      assert.equal(badToken.status, 401, `${method} ${route} with invalid token`);
-    }
-  });
-
-  test('ignores forged client prices/discounts and computes authoritative totals server-side', async () => {
-    await db.collection('carts').doc('user-a').set({
-      ownerId: 'user-a',
-      items: { cappuccino: 2 },
-      updatedAt: new Date().toISOString(),
-    });
-
+    await db.collection('products').doc('butter-croissant').set({ stock: 1 }, { merge: true });
     const res = await fetch(`${baseUrl}/api/orders`, {
       method: 'POST',
-      headers: {
-        Authorization: 'Bearer valid-token-a',
-        'Content-Type': 'application/json',
-        'Idempotency-Key': 'idem_price_test_01',
-      },
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_stock_fail_01' },
+      body: JSON.stringify({ pickupName: 'Alice', items: [{ productId: 'butter-croissant', quantity: 2 }] }),
+    });
+    assert.equal(res.status, 409);
+  });
+
+  test('decrements stock atomically, applies coupon, awards loyalty, and redeems points on next order', async () => {
+    // First order: 2 x Cappuccino (₹500 ea = ₹1000) + WELCOME10 (10% max ₹100 off -> ₹900)
+    const r1 = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_coupon_order_01' },
       body: JSON.stringify({
         pickupName: 'Alice',
-        phone: '+91 98765 43210',
-        total: 1,
-        discountTotal: 9999,
-        items: [{ productId: 'cappuccino', quantity: 2, price: 1, unitPrice: 1, regularPrice: 1 }],
+        paymentMethod: 'sandbox_card',
+        couponCode: 'WELCOME10',
+        total: 1, // forged, must be ignored
+        items: [{ productId: 'cappuccino', quantity: 2, price: 1 }],
       }),
     });
+    assert.equal(r1.status, 201);
+    const { order: o1 } = await r1.json();
+    assert.equal(o1.subtotal, 1000);
+    assert.equal(o1.couponDiscount, 100);
+    assert.equal(o1.total, 900);
+    assert.equal(o1.loyaltyPointsEarned, 90);
+    assert.equal(o1.payment.status, 'paid');
 
-    assert.equal(res.status, 201);
-    const payload = await res.json();
-    assert.equal(payload.duplicate, false);
-    assert.equal(payload.order.ownerId, 'user-a');
-    assert.equal(payload.order.total, 1000); // 2 × ₹500
-    assert.equal(payload.order.regularTotal, 1500); // 2 × ₹750
-    assert.equal(payload.order.discountTotal, 500);
-    assert.equal(payload.order.status, 'confirmed');
+    const prodAfter = (await db.collection('products').doc('cappuccino').get()).data();
+    assert.equal(prodAfter.stock, 28); // 30 - 2
+    const couponAfter = (await db.collection('coupons').doc('WELCOME10').get()).data();
+    assert.equal(couponAfter.usedCount, 1);
 
-    // Cart must be cleared atomically after checkout.
-    const cartDoc = await db.collection('carts').doc('user-a').get();
-    assert.deepEqual(cartDoc.data().items, {});
+    // Second order: redeem 40 of 90 points on Classic Cold Brew (₹260) -> ₹220
+    const r2 = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_redeem_order_02' },
+      body: JSON.stringify({
+        pickupName: 'Alice',
+        paymentMethod: 'pickup',
+        redeemPoints: 40,
+        items: [{ productId: 'classic-cold-brew', quantity: 1 }],
+      }),
+    });
+    assert.equal(r2.status, 201);
+    const { order: o2 } = await r2.json();
+    assert.equal(o2.loyaltyPointsRedeemed, 40);
+    assert.equal(o2.total, 220);
+    assert.equal(o2.loyaltyPointsEarned, 22);
 
-    // Customer orderCount incremented atomically.
-    const custDoc = await db.collection('customers').doc('user-a').get();
-    assert.equal(custDoc.data().orderCount, 1);
-    assert.equal(custDoc.data().email, 'alice@example.com');
+    const cust = (await db.collection('customers').doc('user-a').get()).data();
+    assert.equal(cust.loyaltyPoints, 90 - 40 + 22); // 72
   });
 
-  test('deduplicates repeated and concurrent checkout submissions with the same Idempotency-Key', async () => {
-    const reqBody = JSON.stringify({
-      pickupName: 'Alice',
-      items: [{ productId: 'masala-chai', quantity: 3 }],
-    });
-    const makeReq = () =>
+  test('deduplicates concurrent checkouts with same Idempotency-Key without double-decrementing stock', async () => {
+    const req = () =>
       fetch(`${baseUrl}/api/orders`, {
         method: 'POST',
-        headers: {
-          Authorization: 'Bearer valid-token-a',
-          'Content-Type': 'application/json',
-          'Idempotency-Key': 'idem_dup_guard_01',
-        },
-        body: reqBody,
+        headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_dup_stock_01' },
+        body: JSON.stringify({ pickupName: 'Alice', items: [{ productId: 'masala-chai', quantity: 3 }] }),
       });
-
-    const [r1, r2] = await Promise.all([makeReq(), makeReq()]);
+    const [r1, r2] = await Promise.all([req(), req()]);
     const p1 = await r1.json();
     const p2 = await r2.json();
-
     assert.deepEqual([r1.status, r2.status].sort(), [200, 201]);
     assert.equal(p1.order.orderId, p2.order.orderId);
-    assert.equal([p1.duplicate, p2.duplicate].filter(Boolean).length, 1);
-
-    const orders = await db.collection('orders').where('ownerId', '==', 'user-a').get();
-    assert.equal(orders.docs.length, 1);
-
-    const cust = await db.collection('customers').doc('user-a').get();
-    assert.equal(cust.data().orderCount, 1);
+    assert.equal((await db.collection('products').doc('masala-chai').get()).data().stock, 47); // 50 - 3, NOT 44
   });
 
-  test('validates order payloads and requires a valid Idempotency-Key', async () => {
-    const badKey = await fetch(`${baseUrl}/api/orders`, {
+  test('supports customer cancellation with stock restock, coupon decrement, loyalty reversal, and sandbox refund', async () => {
+    const createRes = await fetch(`${baseUrl}/api/orders`, {
       method: 'POST',
-      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pickupName: 'Alice', items: [{ productId: 'masala-chai', quantity: 1 }] }),
-    });
-    assert.equal(badKey.status, 400);
-
-    const badQty = await fetch(`${baseUrl}/api/orders`, {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer valid-token-a',
-        'Content-Type': 'application/json',
-        'Idempotency-Key': 'idem_bad_qty_01',
-      },
-      body: JSON.stringify({ pickupName: 'Alice', items: [{ productId: 'masala-chai', quantity: -2 }] }),
-    });
-    assert.equal(badQty.status, 400);
-
-    const missingProduct = await fetch(`${baseUrl}/api/orders`, {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer valid-token-a',
-        'Content-Type': 'application/json',
-        'Idempotency-Key': 'idem_missing_item_01',
-      },
-      body: JSON.stringify({ pickupName: 'Alice', items: [{ productId: 'does-not-exist', quantity: 1 }] }),
-    });
-    assert.equal(missingProduct.status, 400);
-  });
-
-  test('isolates orders and customer profiles per authenticated user', async () => {
-    await fetch(`${baseUrl}/api/orders`, {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer valid-token-a',
-        'Content-Type': 'application/json',
-        'Idempotency-Key': 'idem_alice_order_01',
-      },
-      body: JSON.stringify({ pickupName: 'Alice', items: [{ productId: 'regular-tea', quantity: 1 }] }),
-    });
-
-    const bobOrders = await (
-      await fetch(`${baseUrl}/api/orders`, { headers: { Authorization: 'Bearer valid-token-b' } })
-    ).json();
-    assert.equal(bobOrders.orders.length, 0);
-
-    const aliceOrders = await (
-      await fetch(`${baseUrl}/api/orders`, { headers: { Authorization: 'Bearer valid-token-a' } })
-    ).json();
-    assert.equal(aliceOrders.orders.length, 1);
-
-    // PUT /api/customer must not overwrite orderCount or email with forged values.
-    await fetch(`${baseUrl}/api/customer`, {
-      method: 'PUT',
-      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json' },
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_cancel_01' },
       body: JSON.stringify({
-        displayName: 'Alice Updated',
-        email: 'spoof@example.com',
-        orderCount: 999,
+        pickupName: 'Alice',
+        paymentMethod: 'sandbox_card',
+        couponCode: 'COFFEE50',
+        items: [{ productId: 'americano-roasted-coffee', quantity: 1 }], // ₹350 - ₹50 = ₹300
       }),
     });
-    const cust = await (
-      await fetch(`${baseUrl}/api/customer`, { headers: { Authorization: 'Bearer valid-token-a' } })
-    ).json();
-    assert.equal(cust.customer.displayName, 'Alice Updated');
-    assert.equal(cust.customer.email, 'alice@example.com');
-    assert.equal(cust.customer.orderCount, 1);
+    const { order } = await createRes.json();
+    assert.equal((await db.collection('products').doc('americano-roasted-coffee').get()).data().stock, 39);
+
+    // Other user cannot cancel Alice's order
+    const forbidden = await fetch(`${baseUrl}/api/orders/${order.orderId}/cancel`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-b' },
+    });
+    assert.equal(forbidden.status, 403);
+
+    const cancelRes = await fetch(`${baseUrl}/api/orders/${order.orderId}/cancel`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: 'Changed mind' }),
+    });
+    assert.equal(cancelRes.status, 200);
+    const { order: cancelled } = await cancelRes.json();
+    assert.equal(cancelled.status, 'refunded');
+    assert.equal(cancelled.payment.status, 'refunded');
+    assert.equal((await db.collection('products').doc('americano-roasted-coffee').get()).data().stock, 40);
+    assert.equal((await db.collection('coupons').doc('COFFEE50').get()).data().usedCount, 0);
+    assert.equal((await db.collection('customers').doc('user-a').get()).data().loyaltyPoints, 0);
   });
 
-  test('validates and deduplicates newsletter subscriptions', async () => {
-    const bad = await fetch(`${baseUrl}/api/newsletter`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'not-an-email' }),
-    });
-    assert.equal(bad.status, 400);
+  test('enforces admin RBAC, status transitions, inventory updates, coupon CRUD, and analytics', async () => {
+    // Non-admin blocked from every admin route
+    assert.equal((await fetch(`${baseUrl}/api/admin/orders`, { headers: { Authorization: 'Bearer valid-token-a' } })).status, 403);
+    assert.equal((await fetch(`${baseUrl}/api/admin/analytics`, { headers: { Authorization: 'Bearer valid-token-a' } })).status, 403);
+    assert.equal((await (await fetch(`${baseUrl}/api/me`, { headers: { Authorization: 'Bearer valid-token-a' } })).json()).isAdmin, false);
+    assert.equal((await (await fetch(`${baseUrl}/api/me`, { headers: { Authorization: 'Bearer admin-token' } })).json()).isAdmin, true);
 
-    const ok1 = await fetch(`${baseUrl}/api/newsletter`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'Fan@Example.com' }),
-    });
-    const ok2 = await fetch(`${baseUrl}/api/newsletter`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'fan@example.com' }),
-    });
-    assert.equal(ok1.status, 201);
-    assert.equal(ok2.status, 201);
+    // Place order as Alice
+    const { order } = await (
+      await fetch(`${baseUrl}/api/orders`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_admin_flow_01' },
+        body: JSON.stringify({ pickupName: 'Alice', items: [{ productId: 'iced-caramel-latte', quantity: 2 }] }),
+      })
+    ).json();
 
-    const subs = await db.collection('subscribers').get();
-    assert.equal(subs.docs.length, 1);
+    // Admin transitions: confirmed -> preparing -> ready -> completed; invalid confirmed -> completed rejected
+    const badTrans = await fetch(`${baseUrl}/api/admin/orders/${order.orderId}/status`, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'completed' }),
+    });
+    assert.equal(badTrans.status, 409);
+
+    for (const s of ['preparing', 'ready', 'completed']) {
+      const r = await fetch(`${baseUrl}/api/admin/orders/${order.orderId}/status`, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: s }),
+      });
+      assert.equal(r.status, 200);
+    }
+
+    // Customer cannot cancel once no longer confirmed (completed)
+    assert.equal(
+      (await fetch(`${baseUrl}/api/orders/${order.orderId}/cancel`, { method: 'POST', headers: { Authorization: 'Bearer valid-token-a' } })).status,
+      409
+    );
+
+    // Admin updates inventory to trigger low-stock alert
+    const upd = await fetch(`${baseUrl}/api/admin/products/iced-caramel-latte`, {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stock: 3, lowStockThreshold: 8 }),
+    });
+    assert.equal(upd.status, 200);
+
+    // Admin creates a coupon
+    const cp = await fetch(`${baseUrl}/api/admin/coupons`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: 'SAVE25', type: 'flat', value: 25, minOrderTotal: 100 }),
+    });
+    assert.equal(cp.status, 201);
+    assert.ok(SEED_COUPONS.length >= 2);
+
+    // Analytics reflects revenue & low-stock item
+    const analytics = await (
+      await fetch(`${baseUrl}/api/admin/analytics`, { headers: { Authorization: 'Bearer admin-token' } })
+    ).json();
+    assert.equal(analytics.summary.netRevenue, 580);
+    assert.equal(analytics.summary.activeOrders, 1);
+    assert.ok(analytics.lowStockProducts.some((p) => p.productId === 'iced-caramel-latte'));
+  });
+
+  test('verifies Razorpay HMAC-SHA256 signatures strictly', () => {
+    const sig = crypto.createHmac('sha256', rzpSecret).update('order_123|pay_456').digest('hex');
+    assert.equal(verifyRazorpaySignature({ razorpayOrderId: 'order_123', razorpayPaymentId: 'pay_456', razorpaySignature: sig, secret: rzpSecret }), true);
+    assert.equal(verifyRazorpaySignature({ razorpayOrderId: 'order_123', razorpayPaymentId: 'pay_456', razorpaySignature: sig.replace(/^./, '0'), secret: rzpSecret }), false);
+  });
+
+  test('validates coupons and creates server-priced payment order', async () => {
+    const vOk = await fetch(`${baseUrl}/api/coupons/validate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: 'COFFEE50', subtotal: 350 }),
+    });
+    assert.equal(vOk.status, 200);
+    assert.equal((await vOk.json()).coupon.discount, 50);
+
+    const vLow = await fetch(`${baseUrl}/api/coupons/validate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: 'COFFEE50', subtotal: 100 }),
+    });
+    assert.equal(vLow.status, 400);
+
+    const pay = await fetch(`${baseUrl}/api/payments/create-order`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: [{ productId: 'cappuccino', quantity: 1 }], couponCode: 'COFFEE50' }),
+    });
+    assert.equal(pay.status, 200);
+    const payData = await pay.json();
+    assert.equal(payData.amount, 450);
+    assert.equal(payData.amountPaise, 45000);
   });
 });

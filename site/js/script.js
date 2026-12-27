@@ -118,7 +118,8 @@ if (authBtn) {
 
   getFirebase()
     .then(({ auth }) => {
-      onAuthStateChanged(auth, (user) => {
+      const adminLink = document.querySelector('#admin-nav-link');
+      onAuthStateChanged(auth, async (user) => {
         signedInUser = user;
         if (user) {
           const shortName = (user.displayName || user.email || 'Account').split(' ')[0];
@@ -129,6 +130,18 @@ if (authBtn) {
             authStatus.title = user.email || shortName;
             authStatus.hidden = false;
           }
+          if (adminLink) {
+            try {
+              const token = await user.getIdToken();
+              const res = await fetch(apiUrl('/api/me'), {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              const me = await res.json().catch(() => ({}));
+              adminLink.hidden = !me.isAdmin;
+            } catch {
+              adminLink.hidden = true;
+            }
+          }
         } else {
           authBtn.textContent = 'Sign in';
           authBtn.setAttribute('aria-label', 'Sign in with Google');
@@ -136,6 +149,7 @@ if (authBtn) {
             authStatus.textContent = '';
             authStatus.hidden = true;
           }
+          if (adminLink) adminLink.hidden = true;
         }
       });
     })
