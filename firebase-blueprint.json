@@ -1,0 +1,213 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Authoritative menu item catalog record managed by the backend server.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "description": "Stable slug identifier for the menu item.",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the drink or snack.",
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "description": "Menu category.",
+          "enum": ["Coffee", "Cold Coffee", "Tea", "Snacks"]
+        },
+        "description": {
+          "type": "string",
+          "description": "Short item description shown on the menu card.",
+          "maxLength": 400
+        },
+        "price": {
+          "type": "number",
+          "description": "Authoritative discounted selling price in INR."
+        },
+        "regularPrice": {
+          "type": "number",
+          "description": "Authoritative regular price before discount in INR."
+        },
+        "image": {
+          "type": "string",
+          "description": "Relative image path under /site/images/.",
+          "maxLength": 120
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the product is available for ordering."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Featured display ordering."
+        }
+      },
+      "required": ["productId", "name", "category", "description", "price", "regularPrice", "image", "active", "sortOrder"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Authenticated customer profile scoped strictly to the owning user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning customer.",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Preferred pickup/display name.",
+          "maxLength": 60
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified email address from Google Sign-In.",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional contact phone number.",
+          "maxLength": 20
+        },
+        "orderCount": {
+          "type": "number",
+          "description": "Server-maintained total number of placed orders."
+        },
+        "lastOrderAt": {
+          "type": "string",
+          "description": "ISO timestamp of the most recent server-confirmed order.",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of the last profile update.",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "displayName", "updatedAt"]
+    },
+    "Cart": {
+      "title": "Cart",
+      "description": "Per-user active shopping cart synchronized across tabs and devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning customer.",
+          "maxLength": 128
+        },
+        "items": {
+          "type": "object",
+          "description": "Map of productId to integer quantity (1..99)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of the last cart update.",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "items", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Server-verified order record created atomically during checkout.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "description": "Server-assigned order identifier.",
+          "maxLength": 64
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the customer who placed the order.",
+          "maxLength": 128
+        },
+        "customerEmail": {
+          "type": "string",
+          "description": "Verified email snapshot at order time.",
+          "maxLength": 160
+        },
+        "pickupName": {
+          "type": "string",
+          "description": "Validated pickup name.",
+          "maxLength": 60
+        },
+        "items": {
+          "type": "array",
+          "description": "Server-priced line items."
+        },
+        "regularTotal": {
+          "type": "number",
+          "description": "Server-computed total before discounts in INR."
+        },
+        "discountTotal": {
+          "type": "number",
+          "description": "Server-computed total discount savings in INR."
+        },
+        "total": {
+          "type": "number",
+          "description": "Server-computed authoritative payable total in INR."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "preparing", "ready", "completed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp when the server confirmed the order.",
+          "maxLength": 40
+        }
+      },
+      "required": ["orderId", "ownerId", "pickupName", "items", "regularTotal", "discountTotal", "total", "currency", "status", "createdAt"]
+    },
+    "Subscriber": {
+      "title": "Subscriber",
+      "description": "Server-only newsletter subscription record.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "subscribedAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["email", "subscribedAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Publicly readable menu catalog; writable only by the backend server."
+    },
+    "/customers/{uid}": {
+      "schema": "Customer",
+      "description": "Customer profile readable/editable by the owning signed-in user (server-maintained counters)."
+    },
+    "/carts/{uid}": {
+      "schema": "Cart",
+      "description": "Active shopping cart synced across browser tabs and devices for the signed-in owner."
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Server-verified orders readable only by the owning user; writable only by the backend server."
+    },
+    "/subscribers/{subscriberId}": {
+      "schema": "Subscriber",
+      "description": "Newsletter signups managed exclusively by the backend server."
+    }
+  }
+}

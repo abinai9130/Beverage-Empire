@@ -3,31 +3,72 @@
   const category = document.querySelector('#drink-category');
   const sortSelect = document.querySelector('#drink-sort');
   const list = document.querySelector('#menu-list');
-  const items = [...document.querySelectorAll('.menu-item')];
   const results = document.querySelector('#menu-results');
+  const money = (amount) => '₹' + Number(amount).toLocaleString('en-IN');
 
-  const getPrice = item =>
-    Number(
-      item.querySelector('.discount-price').textContent
-        .replace(/^(Rs\.|₹)\s*/, '')
-        .replace(/,/g, '')
-    );
+  let meta = [];
 
-  const getName = item => item.querySelector('.menuItem-topic').textContent.trim();
+  function renderMenuItems(products) {
+    const cards = products.map((product, index) => {
+      const card = document.createElement('div');
+      card.className = 'menu-item flex';
+      card.dataset.category = product.category;
+      card.dataset.productId = product.productId;
 
-  const meta = items.map((item, index) => ({
-    item,
-    index,
-    price: getPrice(item),
-    name: getName(item),
-    searchText: [
-      getName(item),
-      item.dataset.category,
-      item.querySelector('.menuItem-des')?.textContent || ''
-    ].join(' ').toLowerCase(),
-  }));
+      const img = document.createElement('img');
+      img.src = product.image;
+      img.alt = product.name;
+      img.className = 'menu-img';
+
+      const details = document.createElement('div');
+      details.className = 'menuItem-details';
+
+      const title = document.createElement('h4');
+      title.className = 'menuItem-topic';
+      title.textContent = product.name;
+
+      const desc = document.createElement('p');
+      desc.className = 'menuItem-des';
+      desc.textContent = product.description;
+
+      details.append(title, desc);
+
+      const priceBox = document.createElement('div');
+      priceBox.className = 'menuItem-price flex';
+
+      const discount = document.createElement('span');
+      discount.className = 'discount-price';
+      discount.textContent = money(product.price);
+
+      const regular = document.createElement('span');
+      regular.className = 'real-price';
+      regular.textContent = money(product.regularPrice);
+
+      priceBox.append(discount);
+      if (product.regularPrice > product.price) {
+        priceBox.append(regular);
+      }
+
+      card.append(img, details, priceBox);
+
+      return {
+        item: card,
+        product,
+        index,
+        price: Number(product.price),
+        name: product.name,
+        searchText: [product.name, product.category, product.description].join(' ').toLowerCase(),
+      };
+    });
+
+    meta = cards;
+    list.replaceChildren(...cards.map((c) => c.item));
+    update();
+    window.dispatchEvent(new CustomEvent('beverage:menu-ready', { detail: { products } }));
+  }
 
   function update() {
+    if (!meta.length) return;
     const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     const sortBy = sortSelect ? sortSelect.value : 'featured';
 
@@ -39,18 +80,34 @@
     });
 
     let matches = 0;
-    const container = list || items[0]?.parentElement;
     for (const entry of ordered) {
       const catOk = !category.value || category.value === entry.item.dataset.category;
-      const searchOk = terms.every(term => entry.searchText.includes(term));
+      const searchOk = terms.every((term) => entry.searchText.includes(term));
       entry.item.hidden = !(catOk && searchOk);
       if (!entry.item.hidden) matches++;
-      if (container) container.append(entry.item);
+      list.append(entry.item);
     }
 
     results.textContent = matches
       ? matches + (matches === 1 ? ' item' : ' items')
       : 'No items found. Try another search or reset the filters.';
+  }
+
+  async function loadProducts() {
+    results.textContent = 'Loading menu…';
+    try {
+      const res = await fetch('/api/products', { cache: 'no-store' });
+      if (!res.ok) throw new Error('Menu service returned an error.');
+      const payload = await res.json();
+      if (!Array.isArray(payload.products) || payload.products.length === 0) {
+        results.textContent = 'No menu items are currently available.';
+        return;
+      }
+      renderMenuItems(payload.products);
+    } catch (err) {
+      console.error('Failed to load menu:', err);
+      results.textContent = 'Unable to load the menu right now. Please refresh to try again.';
+    }
   }
 
   search.addEventListener('input', update);
@@ -62,5 +119,6 @@
     update();
     search.focus();
   };
-  update();
+
+  loadProducts();
 })();

@@ -1093,3 +1093,68 @@ img{
   outline: 2px solid #683e29;
   outline-offset: 2px;
 }
+
+/* Header auth chip & button */
+.auth-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.auth-user-label {
+  font-size: var(--smaller-font);
+  color: var(--white-color);
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.header-active .auth-user-label {
+  color: var(--text-color);
+}
+button.nav-link.login-link {
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+}
+.order-history-note {
+  font-size: var(--small-font);
+  color: #f3dfd0;
+}
+.order-history-empty {
+  font-size: var(--small-font);
+  color: #6b584b;
+}
+.order-account {
+  font-size: var(--small-font);
+  color: #5b4d44;
+}
+.order-error {
+  font-size: var(--small-font);
+  color: #b42318;
+  background: #fee4e2;
+  border: 1px solid #fecdca;
+  border-radius: 0.8rem;
+  padding: 0.9rem 1.2rem;
+}
+.order-error a {
+  color: #912018;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.order-receipt {
+  font-size: var(--small-font);
+  font-weight: 600;
+  color: #236341;
+  background: #ecfdf3;
+  border: 1px solid #abefc6;
+  border-radius: 0.8rem;
+  padding: 0.9rem 1.2rem;
+}
+@media screen and (max-width: 768px) {
+  .auth-nav-item {
+    flex-direction: column;
+  }
+  .auth-user-label {
+    color: var(--text-color);
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "beverage-empire",
+  "version": "2.0.0",
+  "description": "Beverage Empire cafe storefront with server-verified checkout, Google Sign-In, cross-tab cart sync, and persistent Firestore data.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check site/js/firebase-client.js && node --check site/js/script.js && node --check site/js/menu.js && node --check site/js/cart.js && node --check valid.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "firebase-admin": "^13.4.0"
+  }
+}

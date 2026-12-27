@@ -15,78 +15,93 @@ body {
 .container {
 	position: relative;
 	width: 100%;
-	max-width: 450px;
-	background: #dedede;
-	border-radius: 6px;
-	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+	max-width: 440px;
+	background: #fffaf4;
+	border-radius: 12px;
+	box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+	padding: 32px 28px;
 }
 .label {
-	padding: 24px 24px 8px;
 	text-align: center;
-	font-size: 32px;
+	font-size: 30px;
 	font-weight: bold;
-	color: #130f40;
+	color: #2c3034;
+	margin-bottom: 10px;
 }
 .demo-note {
-	padding: 0 32px;
 	text-align: center;
-	font-size: 13px;
-	line-height: 1.4;
-	color: #3a3a4a;
-}
-.login_form {
-	padding: 20px 32px 28px;
-}
-.login_form .font {
-	display: block;
-	font-size: 16px;
-	color: #130f40;
-	margin: 5px 0;
-}
-.login_form input {
-	height: 42px;
-	width: 100%;
-	padding: 0 10px;
-	font-size: 16px;
-	outline: none;
-	border: 1px solid silver;
-	border-radius: 3px;
-}
-.login_form input:focus-visible,
-.login_form button:focus-visible {
-	outline: 3px solid #3949AB;
-	outline-offset: 2px;
-}
-.login_form .font2 {
-	margin-top: 20px;
-}
-.login_form button {
-	margin: 32px 0 4px 0;
-	height: 45px;
-	width: 100%;
-	font-size: 18px;
-	color: white;
-	outline: none;
-	cursor: pointer;
-	font-weight: bold;
-	background: #1A237E;
-	border-radius: 3px;
-	border: 1px solid #3949AB;
-	transition: background 0.3s;
-}
-.login_form button:hover {
-	background: #151c6a;
-}
-.login_form #email_error,
-.login_form #pass_error {
-	margin-top: 6px;
-	width: 100%;
 	font-size: 14px;
-	color: #C62828;
-	background: rgba(255, 0, 0, 0.1);
+	line-height: 1.5;
+	color: #5b4d44;
+	margin-bottom: 24px;
+}
+.auth-panel {
+	display: grid;
+	gap: 14px;
+}
+.auth-error {
+	font-size: 14px;
+	line-height: 1.4;
+	color: #b42318;
+	background: #fee4e2;
+	border: 1px solid #fecdca;
+	border-radius: 8px;
+	padding: 10px 12px;
+}
+.auth-error a {
+	color: #912018;
+	font-weight: bold;
+}
+.google-btn,
+.primary-link,
+.secondary-btn {
+	display: block;
+	width: 100%;
 	text-align: center;
-	padding: 6px 8px;
-	border-radius: 3px;
-	border: 1px solid #EF9A9A;
-	display: none;
+	padding: 13px 18px;
+	border-radius: 28px;
+	font-size: 16px;
+	font-weight: bold;
+	cursor: pointer;
+	text-decoration: none;
+	transition: opacity 0.2s, background 0.2s;
+}
+.google-btn,
+.primary-link {
+	background: #c87e4f;
+	color: #ffffff;
+	border: none;
+}
+.google-btn:hover,
+.primary-link:hover {
+	background: #b56d40;
+}
+.google-btn:disabled,
+.secondary-btn:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+.secondary-btn {
+	margin-top: 10px;
+	background: transparent;
+	color: #42291f;
+	border: 1px solid #c9b5a4;
+}
+.signed-in-summary {
+	text-align: center;
+	font-size: 14px;
+	color: #2c3034;
+	margin-bottom: 14px;
+	word-break: break-word;
+}
+.back-link {
+	text-align: center;
+	font-size: 14px;
+	color: #683e29;
+	text-decoration: underline;
+	margin-top: 4px;
+}
+:focus-visible {
+	outline: 3px solid #c87e4f;
+	outline-offset: 2px;
 }

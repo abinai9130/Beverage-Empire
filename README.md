@@ -1,70 +1,41 @@
 # Beverage Empire
 
 [![CI Checks](https://github.com/abinai9130/Beverage-Empire/actions/workflows/ci.yml/badge.svg)](https://github.com/abinai9130/Beverage-Empire/actions/workflows/ci.yml)
-[![Deploy Beverage Empire to GitHub Pages](https://github.com/abinai9130/Beverage-Empire/actions/workflows/pages.yml/badge.svg)](https://github.com/abinai9130/Beverage-Empire/actions/workflows/pages.yml)
 
-Responsive static coffee & tea storefront featuring an interactive drink & snack menu, search and sorting, a persistent shopping cart with demo pickup checkout and order history, independent hero and review carousels, a demo newsletter form, and a client-side demo login page.
+Full-stack coffee & tea storefront with **Google Sign-In**, **real-time cross-tab & cross-device cart synchronization**, **server-side checkout with authoritative price & discount verification**, **private per-user order history**, and persistent storage for **products, customers, carts, orders, and newsletter signups**.
 
-**Live demo:** <https://abinai9130.github.io/Beverage-Empire/> *(deployed automatically from `main` via GitHub Pages)*
+**Live app (full stack):** <https://beverage-empire-dxla7iqyya-de.a.run.app>  
+*(Also reachable at <https://beverage-empire-1077813548759.asia-east1.run.app>. Static GitHub Pages mirror does not host `/api/*` endpoints.)*
 
 ![Beverage Empire menu and cart preview](docs/menu-preview.png)
 
-## Features
+## Features & Security Fixes
 
-- **Hero & Review Carousels** — Independent [Swiper](https://swiperjs.com/) sliders with navigation arrows, pagination dots, and direct **Explore menu** links on all slides.
-- **Interactive Menu (8 Items, 4 Categories)** — Real-time search across name, category, and description; category filter (`Coffee`, `Cold Coffee`, `Tea`, `Snacks`); sorting (`Featured`, `Price: Low to High`, `Price: High to Low`, `Name: A–Z`); reset button; live result count; and opening hours table.
-- **Persistent Cart, Checkout & Order History** — Quantity controls (`+` / `−`), itemized order summary, automatic discount/savings totals in `₹`, undo after clearing, an accessible `<dialog>` pickup confirmation flow, and a collapsible **Recent demo orders** history panel (stores the latest 10 demo orders in `localStorage` with a **Clear history** button).
-- **Newsletter Form** — Email validation with inline status feedback *(demo only — no email is stored or sent)*.
-- **Client-Side Login Page (`index1.html`)** — Accessible from the header **Login** button; validates email/10-digit phone and 6+ character passwords, redirecting to `site/index.html` without putting credentials in the URL.
-- **Performance & Accessibility** — Optimized progressive JPEGs (`15.83 MB → 1.29 MB`, plus ~49 KB total for the 4 new menu thumbnails), inline SVG favicon, `scroll-padding-top` header clearance, descriptive `alt` and `aria-label` attributes, semantic mobile nav buttons, and `prefers-reduced-motion` support.
+- **Real Authentication (No Demo Password Form)** — Google Sign-In via Firebase Auth (`signInWithPopup`) on the header **Sign in** button, checkout prompt, and `/login` (`index1.html`). Backend routes verify Firebase ID tokens with `firebase-admin` `verifyIdToken`.
+- **Authoritative Server-Side Pricing & Checkout** — `POST /api/orders` accepts only `productId` and integer `quantity` (`1..99`), ignores any client-submitted prices or discounts, reads authoritative prices straight from Firestore inside a transaction, computes totals/savings server-side, updates customer order counts, and clears the active cart atomically.
+- **Persistent Database** — Dedicated Firestore Enterprise database (`beverage-empire-db`) storing `products`, `customers`, `carts`, `orders`, and server-only `subscribers`, protected by least-privilege `firestore.rules` (audited `4/5`).
+- **Order History Privacy on Shared Devices** — Zero order history or customer PII is stored in `localStorage` (legacy `beverage-empire.orders.v1` is removed on load). Order history is fetched only inside `onAuthStateChanged`, strictly scoped to `ownerId == request.auth.uid`, and cleared immediately from memory/UI on sign-out.
+- **Cross-Tab Cart Synchronization** — Instant updates across browser tabs via `BroadcastChannel` + `storage` event fallback, plus real-time Firestore `onSnapshot` sync across devices when signed in.
+- **Interactive Menu (8 Items, 4 Categories)** — Loaded dynamically from `GET /api/products` with description search, category filters (`Coffee`, `Cold Coffee`, `Tea`, `Snacks`), sorting (`Featured`, `Price: Low to High`, `Price: High to Low`, `Name: A–Z`), and server-backed newsletter signup (`POST /api/newsletter`).
 
-## Project Structure
+## API Endpoints
 
-```text
-Beverage-Empire/
-├── index.html                    # Root redirect to site/index.html
-├── index1.html                   # Client-side demo login page
-├── style.css                     # Responsive login page styles
-├── valid.js                      # Login form validation & redirect
-├── bg_img.jpg                    # Login page background image
-├── docs/
-│   └── menu-preview.png          # Verified menu & cart screenshot
-├── .github/workflows/
-│   ├── ci.yml                    # JS syntax, asset & HTML hygiene checks
-│   └── pages.yml                 # GitHub Pages deployment workflow
-└── site/
-    ├── index.html                # Main storefront HTML
-    ├── css/
-    │   ├── style.css             # Storefront styles & responsive layout
-    │   └── swiper-bundle.min.css
-    ├── js/
-    │   ├── script.js             # Swipers, nav drawer, scroll spy, newsletter, ScrollReveal
-    │   ├── menu.js               # Search, category filter & sorting
-    │   ├── cart.js               # Persistent cart, demo checkout & order history
-    │   ├── scrollreveal.js
-    │   └── swiper-bundle.min.js
-    └── images/                   # Optimized hero, about, menu, brand, and review images
-```
+| Route | Auth | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/health` | Public | Health check |
+| `GET /api/config` | Public | Public Firebase Web SDK client config |
+| `GET /api/products` | Public | Authoritative active menu catalog from Firestore |
+| `POST /api/newsletter` | Public | Validated email signup stored in server-only `subscribers` |
+| `GET /api/customer`, `PUT /api/customer` | Bearer ID token | Read/update signed-in customer profile (`displayName`, `phone`) |
+| `GET /api/orders` | Bearer ID token | Read signed-in caller's orders (`ownerId == uid`) |
+| `POST /api/orders` | Bearer ID token | Atomic server-verified checkout & receipt generation |
 
 ## Run Locally
 
-No build step or dependencies are required. Serve the repository root with any static HTTP server:
-
 ```bash
-python3 -m http.server 8080
+npm install   # or: bun install
+npm run check
+npm start
 ```
 
-Then open:
-
-- Storefront: `http://localhost:8080/` (redirects to `site/index.html`)
-- Login demo: `http://localhost:8080/index1.html`
-
-## CI Checks & Deployment
-
-- **CI Checks** (`.github/workflows/ci.yml`) run on every push and pull request to `main`: `node --check` on app JavaScript files, local `src`/`href` and CSS `url()` asset verification, HTML hygiene checks (DOCTYPE, `<title>`, blocking stale login URLs, stylesheet-to-`.js` mistakes, and old folder/class typos), and workflow YAML validation.
-- **GitHub Pages** (`.github/workflows/pages.yml`) automatically deploys the static site on pushes to `main` touching site files. You can also trigger it manually from the **Actions** tab (**Deploy Beverage Empire to GitHub Pages** → **Run workflow**).
-
-## Notes & Known Limitations
-
-- Checkout, order history, newsletter subscription, and login are **client-side demos only** (no backend, payment processing, or real authentication).
-- Unused generic social login links were removed; the icon now links to the repository. Contact details in the live storefront use demo placeholders (`+91-00000-00000`, `Nagercoil, Tamil Nadu, India`) until business contact info is added.
+> Local authenticated backend routes require Google Cloud Application Default Credentials for project `primordial-airship-34flp`. Test Google Sign-In directly on the live Cloud Run URL.

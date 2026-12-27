@@ -1,0 +1,130 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - products/{productId}: Public menu catalog (server-owned).
+//     Fields: productId (string), name (string), category (string), description (string),
+//             price (number), regularPrice (number), image (string), active (bool), sortOrder (number)
+// - customers/{uid}: Private customer profile owned by uid.
+//     Fields: ownerId (string, immutable == uid), displayName (string <= 60), email (string <= 160),
+//             phone (string <= 20), orderCount (number, server-maintained), lastOrderAt (string <= 40, server-maintained),
+//             updatedAt (string <= 40)
+// - carts/{uid}: Private active shopping cart owned by uid for cross-tab/cross-device sync.
+//     Fields: ownerId (string, immutable == uid), items (map <= 25 entries), updatedAt (string <= 40)
+// - orders/{orderId}: Server-verified order record owned by ownerId (server-only writes).
+//     Fields: orderId (string), ownerId (string), customerEmail (string), pickupName (string),
+//             items (list), regularTotal (number), discountTotal (number), total (number),
+//             currency ('INR'), status (string), createdAt (string)
+// - subscribers/{subscriberId}: Newsletter subscriptions (server-only).
+//
+// Access Matrix:
+// - products/{productId}: get/list: public (menu catalog); create/update/delete: server only (deny).
+// - customers/{uid}: get/list: owner only (uid == request.auth.uid); create: owner with orderCount == 0 & no lastOrderAt;
+//                    update: owner -> displayName, phone, updatedAt only (immutable ownerId, email, orderCount, lastOrderAt); delete: deny.
+// - carts/{uid}: get: owner only; list: deny; create/update: owner with valid items map (<= 25 entries); delete: owner.
+// - orders/{orderId}: get/list: owner only (resource.data.ownerId == request.auth.uid); create/update/delete: server only (deny).
+// - subscribers/{subscriberId}: all denied (server only).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() <= 160
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isValidPhone(phone) {
+      return phone is string
+        && (phone.size() == 0 || (phone.size() >= 8 && phone.size() <= 20 && phone.matches("^[+]?[0-9 -]{8,20}$")));
+    }
+
+    function isValidCustomer(data, userId) {
+      return hasOnlyAllowedFields(['ownerId', 'displayName', 'email', 'phone', 'orderCount', 'lastOrderAt', 'updatedAt'])
+        && hasRequiredFields(['ownerId', 'displayName', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 60
+        && data.updatedAt is string
+        && data.updatedAt.size() <= 40
+        && (!('email' in data) || data.email == '' || isValidEmail(data.email))
+        && (!('phone' in data) || isValidPhone(data.phone))
+        && (!('orderCount' in data) || (data.orderCount is number && data.orderCount >= 0))
+        && (!('lastOrderAt' in data) || (data.lastOrderAt is string && data.lastOrderAt.size() <= 40));
+    }
+
+    function isValidCart(data, userId) {
+      return hasOnlyAllowedFields(['ownerId', 'items', 'updatedAt'])
+        && hasRequiredFields(['ownerId', 'items', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.items is map
+        && data.items.size() <= 25
+        && data.updatedAt is string
+        && data.updatedAt.size() <= 40;
+    }
+
+    match /products/{productId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    match /customers/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid)
+        && isValidCustomer(request.resource.data, uid)
+        && request.resource.data.get('orderCount', 0) == 0
+        && !('lastOrderAt' in request.resource.data)
+        && (!('email' in request.resource.data) || request.resource.data.email == '' || (request.auth.token.email_verified == true && request.resource.data.email == request.auth.token.email));
+      allow update: if isOwner(uid)
+        && isValidCustomer(request.resource.data, uid)
+        && areImmutableFieldsUnchanged(['ownerId', 'email', 'orderCount', 'lastOrderAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'phone', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /carts/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) && isValidCart(request.resource.data, uid);
+      allow update: if isOwner(uid)
+        && isValidCart(request.resource.data, uid)
+        && areImmutableFieldsUnchanged(['ownerId']);
+      allow delete: if isOwner(uid);
+    }
+
+    match /orders/{orderId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /subscribers/{subscriberId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -19,7 +19,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           set -euo pipefail
-          for f in valid.js site/js/script.js site/js/menu.js site/js/cart.js; do
+          for f in server.js valid.js site/js/firebase-client.js site/js/script.js site/js/menu.js site/js/cart.js; do
             echo "Checking $f"
             node --check "$f"
           done
@@ -48,6 +48,7 @@ jobs:
               "tesitmonial",
               "newletter-container",
               "newletter-input",
+              '<input type="password"',
           )
 
           missing = []
@@ -66,7 +67,7 @@ jobs:
 
               for token in forbidden:
                   if token in html:
-                      issues.append(f"{html_path}: contains forbidden URL/path {token!r}")
+                      issues.append(f"{html_path}: contains forbidden URL/path/tag {token!r}")
 
               if re.search(r'<link[^>]+rel=["\']stylesheet["\'][^>]+href=["\'][^"\']+\.js["\']', html, re.I):
                   issues.append(f"{html_path}: stylesheet link points to a .js file")
@@ -74,7 +75,10 @@ jobs:
               for raw in re.findall(r'(?:src|href)=["\']([^"\']+)["\']', html):
                   if raw.startswith(("http://", "https://", "data:", "#", "mailto:", "tel:")):
                       continue
-                  target = base / unquote(raw.split("#")[0].split("?")[0])
+                  clean = unquote(raw.split("#")[0].split("?")[0])
+                  if clean in ("/", "/login"):
+                      continue
+                  target = Path(".") / clean.lstrip("/") if clean.startswith("/") else base / clean
                   checked += 1
                   if not target.exists():
                       missing.append((html_path, raw, str(target)))
@@ -101,10 +105,14 @@ jobs:
           print("OK: all local CSS url() assets exist.")
           EOF
 
-      - name: Validate workflow YAML
+      - name: Validate JSON and workflow YAML
         run: |
           python3 - <<'EOF'
+          import json
           from pathlib import Path
+          for jf in ("package.json", "firebase-blueprint.json", "firebase-applet-config.json"):
+              json.loads(Path(jf).read_text(encoding="utf-8"))
+              print(f"OK: parsed {jf}")
           try:
               import yaml
           except ImportError:

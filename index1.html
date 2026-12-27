@@ -3,23 +3,26 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Beverage Empire — Login</title>
-	<link rel="stylesheet" href="style.css">
+	<title>Beverage Empire — Sign In</title>
+	<link rel="stylesheet" href="/style.css">
 </head>
 <body>
 	<div class="container">
-		<h1 class="label">User Login</h1>
-		<p class="demo-note">Demo login only — enter a valid email or 10-digit phone and a 6+ character password to continue.</p>
-		<form class="login_form" action="site/index.html" method="get" name="form" novalidate>
-			<label class="font" for="email">Email or Phone</label>
-			<input autocomplete="username" id="email" type="text" name="email" aria-describedby="email_error">
-			<div id="email_error" role="alert">Please enter a valid email address or phone number</div>
-			<label class="font font2" for="password">Password</label>
-			<input autocomplete="current-password" id="password" type="password" name="password" aria-describedby="pass_error">
-			<div id="pass_error" role="alert">Password must be at least 6 characters</div>
-			<button type="submit">Login</button>
-		</form>
+		<h1 class="label">Sign In</h1>
+		<p class="demo-note">Sign in securely with your Google account to sync your cart across devices, place verified orders, and view your private order history.</p>
+		<div class="auth-panel">
+			<div id="auth-error" class="auth-error" role="alert" hidden></div>
+			<div id="signed-out-view">
+				<button type="button" id="google-signin-btn" class="google-btn">Sign in with Google</button>
+			</div>
+			<div id="signed-in-view" hidden>
+				<p id="signed-in-summary" class="signed-in-summary"></p>
+				<a href="/" class="primary-link">Continue to Storefront</a>
+				<button type="button" id="signout-btn" class="secondary-btn">Sign out</button>
+			</div>
+			<a href="/" class="back-link">Back to menu</a>
+		</div>
 	</div>
-	<script src="valid.js"></script>
+	<script type="module" src="/valid.js"></script>
 </body>
 </html>

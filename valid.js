@@ -1,58 +1,76 @@
-// Client-side validation for demo login form
-const form = document.forms['form'];
-const email = form['email'];
-const password = form['password'];
-const emailError = document.getElementById('email_error');
-const passError = document.getElementById('pass_error');
+import {
+  getFirebase,
+  onAuthStateChanged,
+  signInWithGoogle,
+  signOutUser,
+} from '/site/js/firebase-client.js';
 
-let submitted = false;
+const errorBox = document.getElementById('auth-error');
+const signedOutView = document.getElementById('signed-out-view');
+const signedInView = document.getElementById('signed-in-view');
+const signedInSummary = document.getElementById('signed-in-summary');
+const signInBtn = document.getElementById('google-signin-btn');
+const signOutBtn = document.getElementById('signout-btn');
 
-function isValidEmailOrPhone(value) {
-	const trimmed = value.trim();
-	const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-	const phonePattern = /^\+?\d[\d\s-]{8,14}\d$/;
-	return emailPattern.test(trimmed) || phonePattern.test(trimmed);
+function showError(message, openInBrowserUrl = null) {
+  errorBox.replaceChildren();
+  if (!message) {
+    errorBox.hidden = true;
+    return;
+  }
+  errorBox.append(document.createTextNode(message + ' '));
+  if (openInBrowserUrl) {
+    const a = document.createElement('a');
+    a.href = openInBrowserUrl;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = 'Open in Browser to Sign In';
+    errorBox.append(a);
+  }
+  errorBox.hidden = false;
 }
 
-function isValidPassword(value) {
-	return value.trim().length >= 6;
-}
-
-function setFieldState(input, errorEl, valid) {
-	input.style.border = valid ? '1px solid silver' : '1px solid #C62828';
-	input.setAttribute('aria-invalid', String(!valid));
-	errorEl.style.display = valid ? 'none' : 'block';
-	return valid;
-}
-
-function validateAll() {
-	const emailOk = setFieldState(email, emailError, isValidEmailOrPhone(email.value));
-	const passOk = setFieldState(password, passError, isValidPassword(password.value));
-	if (!emailOk) {
-		email.focus();
-	} else if (!passOk) {
-		password.focus();
-	}
-	return emailOk && passOk;
-}
-
-email.addEventListener('input', () => {
-	if (submitted || isValidEmailOrPhone(email.value)) {
-		setFieldState(email, emailError, isValidEmailOrPhone(email.value));
-	}
+signInBtn.addEventListener('click', async () => {
+  showError('');
+  signInBtn.disabled = true;
+  try {
+    const res = await signInWithGoogle();
+    if (!res.redirected && res.user) {
+      window.location.href = '/';
+    }
+  } catch (err) {
+    showError(err.message || 'Sign-in failed. Please try again.', err.openInBrowserUrl || null);
+  } finally {
+    signInBtn.disabled = false;
+  }
 });
 
-password.addEventListener('input', () => {
-	if (submitted || isValidPassword(password.value)) {
-		setFieldState(password, passError, isValidPassword(password.value));
-	}
+signOutBtn.addEventListener('click', async () => {
+  showError('');
+  signOutBtn.disabled = true;
+  try {
+    await signOutUser();
+  } catch (err) {
+    showError(err.message || 'Could not sign out.');
+  } finally {
+    signOutBtn.disabled = false;
+  }
 });
 
-form.addEventListener('submit', (event) => {
-	event.preventDefault();
-	submitted = true;
-	if (!validateAll()) return;
-
-	// Navigate directly without placing the password in the URL query string
-	window.location.href = form.getAttribute('action');
-});
+getFirebase()
+  .then(({ auth }) => {
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        signedOutView.hidden = true;
+        signedInView.hidden = false;
+        signedInSummary.textContent = `Signed in as ${user.displayName || user.email} (${user.email || ''})`;
+      } else {
+        signedOutView.hidden = false;
+        signedInView.hidden = true;
+        signedInSummary.textContent = '';
+      }
+    });
+  })
+  .catch((err) => {
+    showError(err.message || 'Unable to initialize sign-in.');
+  });
