@@ -19,6 +19,8 @@ import { apiUrl, resolveSiteAsset } from './api.js';
       if (product.stock === 0) card.classList.add('is-out-of-stock');
 
       const img = document.createElement('img');
+      img.loading = 'lazy';
+      img.decoding = 'async';
       img.src = resolveSiteAsset(product.image);
       img.alt = product.name;
       img.className = 'menu-img';
