@@ -28,17 +28,21 @@ A modern luxury café storefront and staff portal for **Beverage Empire** (Nager
 ## Features
 
 ### Storefront & Ordering
-- **Editorial Modern Luxury Café UI:** Warm Espresso (`#2C1810`), Ivory (`#FAF7F2`), Caramel (`#B87544`), Matcha (`#657B58`), Latte (`#E8D5C0`), and Charcoal (`#242424`) with `Fraunces` + `Plus Jakarta Sans` typography.
-- **Product Catalogue:** Live IST store availability popover, category filter strip (`All`, `Coffee`, `Tea`, `Cold Brews`, `Snacks`), search, sorting, stock badges, and shimmer skeleton loading.
+- **Editorial Modern Luxury Café UI:** Custom crown-and-cup brand logo (`BrandLogo.tsx`), warm Espresso (`#2C1810`), Ivory (`#FAF7F2`), Caramel (`#B87544`), Matcha (`#657B58`), Latte (`#E8D5C0`), and Charcoal (`#242424`) palette, `Fraunces` + `Plus Jakarta Sans` typography, and an opt-in **Dark Roast theme** toggle.
+- **Product Catalogue:** Live IST store availability popover, scrollable category strip (`All`, `Coffee`, `Cold Coffee`, `Tea`, `Snacks`), full-width mobile search row, sorting, availability indicators (`Available`, `Limited`, `Sold out`), concise tasting notes, subtle seasonal banners, and shimmer skeleton loading.
 - **Drink Customization:** Modal pill selectors for **Size** (`Regular` / `Large +₹50`), **Sweetness**, **Milk**, and **Ice** — validated and priced server-side.
 - **Quick Add & Micro-Interactions:** One-tap `+` quick add with `✓` confirmation and spring cart animations.
 - **Floating Cart & Slide-Out Checkout Drawer:** Persistent cross-tab cart sync (`BroadcastChannel` + Firestore), coupon codes (`WELCOME10`, `COFFEE50`), loyalty point redemption, `sessionStorage` idempotency retry protection, and verified order receipts.
+
+![Beverage Empire menu with tasting notes, availability indicators, and seasonal banners](docs/menu-v2.png)
+
+![Beverage Empire Dark Roast theme](docs/dark-theme.png)
 
 ### Customer Profile & Rewards
 - **Digital Loyalty Card:** Member name, tier badge (`Bronze` → `Matcha Silver` at 100 pts → `Espresso Gold` at 200 pts), live points progress bar, email, order count, and quick jump to orders.
 - **Personalized Recommendations:** Suggested drinks and snack pairings generated from past orders.
 - **Live Order Timeline & Order Again:** Visual step-by-step preparation tracker (`confirmed` → `preparing` → `ready` → `completed`), one-click repeat ordering, and customer cancellation with stock restock and refund handling.
-- **Mobile-First Experience:** Fixed bottom navigation (`Home`, `Menu`, `Orders`, `Profile`, `Cart` badge), slide-over mobile drawer, and overflow-free layout down to `320px`.
+- **Mobile-First Experience:** Compact mobile hero & horizontal favourites carousel, fixed bottom navigation (`Home`, `Menu`, `Orders`, `Profile`, `Cart` badge), slide-over mobile drawer with theme toggle, and overflow-free layout down to `320px`.
 - **Brand-Matched Pages:** Consistent Espresso/Ivory styling across the storefront, `/login` (`index1.html`), `/privacy`, and `/admin`.
 
 ### Staff Admin Dashboard (`/admin`)
@@ -46,7 +50,7 @@ A modern luxury café storefront and staff portal for **Beverage Empire** (Nager
 - **Analytics:** KPI cards, 14-day revenue bar chart, top products, and low-stock alerts.
 - **Operations:** Live order status transitions, safe idempotent refunds, inventory/pricing editor, coupon CRUD, and customer directory.
 
-![Beverage Empire menu grid](docs/menu-preview.png)
+![Beverage Empire Staff Admin Dashboard](docs/admin-dashboard.png)
 
 ## Project Structure
 
