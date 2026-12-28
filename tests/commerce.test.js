@@ -24,3 +24,17 @@ test('loyalty rewards count only complete ten-rupee increments', () => {
     assert.equal(commerce.computeLoyaltyEarned(paid), expected, String(paid));
   }
 });
+
+test('sales averages exclude cancelled and refunded orders', () => {
+  const orders = [
+    { status: 'completed', total: 150 },
+    { status: 'completed', total: 250 },
+    { status: 'cancelled', total: 120 },
+    { status: 'refunded', total: 90, refund: { amount: 60 } },
+  ];
+  const { summary } = commerce.buildAnalytics({ orders });
+  assert.equal(summary.totalOrders, 4);
+  assert.equal(summary.netRevenue, 400);
+  assert.equal(summary.averageOrderValue, 200);
+  assert.equal(summary.refundedTotal, 60);
+});
