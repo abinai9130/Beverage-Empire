@@ -10,3 +10,11 @@ test('coupon eligibility includes the minimum spend but stops at the usage limit
   assert.equal(exhausted.valid, false);
   assert.equal(exhausted.discount, 0);
 });
+
+test('percentage discounts round to rupees and respect the promotional cap', () => {
+  const promo = { active: true, type: 'percent', value: 10, maxDiscount: 25 };
+  assert.equal(commerce.evaluateCoupon(promo, 155).discount, 16);
+  assert.equal(commerce.evaluateCoupon(promo, 500).discount, 25);
+  const fixed = { active: true, type: 'fixed', value: 100 };
+  assert.equal(commerce.evaluateCoupon(fixed, 65).discount, 65);
+});
