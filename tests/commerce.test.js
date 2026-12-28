@@ -51,3 +51,13 @@ test('the daily sales window crosses New Year without dropping empty days', () =
   assert.equal(dailySeries.at(-1).date, '2026-01-01');
   assert.equal(dailySeries.reduce((sum, day) => sum + day.orders, 0), 2);
 });
+
+test('inventory alerts include threshold matches and prioritize sold-out drinks', () => {
+  const products = [
+    { productId: 'tea', stock: 3, lowStockThreshold: 3 },
+    { productId: 'coffee', stock: 4, lowStockThreshold: 3 },
+    { productId: 'latte', stock: 0, lowStockThreshold: 0 },
+  ];
+  const { lowStockProducts } = commerce.buildAnalytics({ products });
+  assert.deepEqual(lowStockProducts.map(p => p.productId), ['latte', 'tea']);
+});
