@@ -30,11 +30,83 @@
     color: var(--color-charcoal);
     font-family: var(--font-sans);
     overflow-x: clip;
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
+}
+
+/* ===== Dark Roast Theme (opt-in via header toggle) ===== */
+[data-theme="dark"] {
+  --color-ivory: #160E0A;
+  --color-ivory-surface: #231610;
+  --color-latte-soft: #2B1C14;
+  --color-charcoal: #F0E6DA;
+  --color-muted: #C4AF9C;
+  --color-line: rgba(232, 213, 192, 0.16);
+  --color-matcha: #89A876;
+  color-scheme: dark;
+}
+
+[data-theme="dark"] .text-espresso {
+  color: #F7EFE6;
+}
+
+[data-theme="dark"] .bg-caramel.text-espresso,
+[data-theme="dark"] .bg-caramel .text-espresso,
+[data-theme="dark"] .bg-latte.text-espresso {
+  color: #1E100B;
+}
+
+[data-theme="dark"] .bg-espresso.text-ivory,
+[data-theme="dark"] .bg-espresso .text-ivory,
+[data-theme="dark"] header.bg-espresso,
+[data-theme="dark"] header.bg-espresso .text-ivory,
+[data-theme="dark"] footer.bg-espresso-deep,
+[data-theme="dark"] footer.bg-espresso-deep .text-ivory,
+[data-theme="dark"] #rewards .text-ivory,
+[data-theme="dark"] #cart .text-ivory,
+[data-theme="dark"] .hover\:text-ivory:hover,
+[data-theme="dark"] .mobile-bottom-nav {
+  color: #FAF7F2;
+}
+
+[data-theme="dark"] header.bg-espresso,
+[data-theme="dark"] footer.bg-espresso-deep,
+[data-theme="dark"] .mobile-bottom-nav {
+  background-color: #120A07;
+}
+
+[data-theme="dark"] .border-espresso\/20 {
+  border-color: rgba(232, 213, 192, 0.24);
+}
+
+[data-theme="dark"] .bg-ivory\/90,
+[data-theme="dark"] .bg-ivory\/95 {
+  background-color: rgba(35, 22, 16, 0.92);
+}
+
+[data-theme="dark"] dialog#order[open],
+[data-theme="dark"] dialog#customize-modal[open] {
+  background: #1B110C;
+  color: #F0E6DA;
+  border-color: rgba(232, 213, 192, 0.18);
+}
+
+[data-theme="dark"] .be-skeleton {
+  background: linear-gradient(90deg, #2A1B14 25%, #37241B 50%, #2A1B14 75%);
+  background-size: 200% 100%;
+}
+
+/* Smooth horizontal strip scrollbars for mobile category & favourites carousels */
+.be-scroll-x {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.be-scroll-x::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes beShimmer {

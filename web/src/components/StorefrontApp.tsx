@@ -12,6 +12,7 @@ import {
   MapPin,
   Menu,
   Minus,
+  Moon,
   Plus,
   ReceiptText,
   RotateCcw,
@@ -20,6 +21,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
+  Sun,
   User,
   X,
 } from 'lucide-react';
@@ -46,14 +48,40 @@ import {
 } from '../lib/firebase-client';
 import { computeStoreStatus } from '../lib/store-hours';
 import type { DrinkCustomization, FirebaseUserLike, Order, Product } from '../lib/types';
+import { BrandLogo } from './BrandLogo';
 import { CheckoutDrawer } from './CheckoutDrawer';
 import { CustomizeModal } from './CustomizeModal';
 
 const CART_KEY = 'beverage-empire.cart.v2';
 const PREFS_KEY = 'beverage-empire.prefs.v1';
 const CHECKOUT_KEY = 'beverage-empire.checkout-key.v1';
+const THEME_KEY = 'beverage-empire.theme.v1';
 const STATUS_STEPS = ['confirmed', 'preparing', 'ready', 'completed'] as const;
-const CATEGORIES = ['All', 'Coffee', 'Tea', 'Cold Brews', 'Snacks'] as const;
+const CATEGORIES = ['All', 'Coffee', 'Cold Coffee', 'Tea', 'Snacks'] as const;
+
+const TASTING_NOTES: Record<string, string> = {
+  'americano-roasted-coffee': 'Dark cocoa · Crisp crema · Clean finish',
+  'cappuccino': 'Velvety microfoam · Toasted hazelnut · Rich',
+  'regular-black-tea': 'Single-origin Assam · Bright citrus · Floral',
+  'regular-tea': 'Silky milk tea · Malty warmth · Smooth',
+  'iced-caramel-latte': 'House caramel · Chilled espresso · Silky',
+  'classic-cold-brew': '16hr steep · Low acidity · Dark chocolate',
+  'masala-chai': 'Green cardamom · Fresh ginger · Spiced',
+  'butter-croissant': 'Cultured butter · Crisp honeycomb layers',
+};
+
+const SEASONAL_BANNERS: Record<string, string> = {
+  'iced-caramel-latte': 'Seasonal · Signature',
+  'classic-cold-brew': '16hr Cold Steep',
+  'masala-chai': 'Winter Spice',
+  'butter-croissant': 'Fresh Morning Bake',
+};
+
+function getTastingNote(product: Product): string {
+  if (TASTING_NOTES[product.id]) return TASTING_NOTES[product.id];
+  const short = (product.description || '').split('.')[0].trim();
+  return short.length > 52 ? `${short.slice(0, 49).trimEnd()}…` : short;
+}
 
 const SEASONAL_ITEMS = [
   {
@@ -163,7 +191,26 @@ export const StorefrontApp: React.FC = () => {
   const [razorpayKeyId, setRazorpayKeyId] = useState<string | null>(null);
 
   const [navOpen, setNavOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'dark') return true;
+      if (saved === 'light') return false;
+      return false;
+    } catch {
+      return false;
+    }
+  });
   const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
+    try {
+      localStorage.setItem(THEME_KEY, darkMode ? 'dark' : 'light');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [darkMode]);
   const [showScrollUp, setShowScrollUp] = useState(false);
   const [storeStatus, setStoreStatus] = useState(() => computeStoreStatus());
   const [customizeProduct, setCustomizeProduct] = useState<Product | null>(null);
@@ -668,9 +715,7 @@ export const StorefrontApp: React.FC = () => {
       >
         <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
           <a href="#home" className="flex shrink-0 items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-caramel text-espresso shadow-sm">
-              <Coffee className="h-4.5 w-4.5" strokeWidth={2.2} aria-hidden="true" />
-            </span>
+            <BrandLogo />
             <span className="font-display text-[13px] font-semibold tracking-[0.03em] text-ivory sm:text-base sm:tracking-[0.05em]">
               BEVERAGE EMPIRE
             </span>
@@ -691,6 +736,16 @@ export const StorefrontApp: React.FC = () => {
 
           {/* Right actions */}
           <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              id="theme-toggle"
+              onClick={() => setDarkMode((d) => !d)}
+              aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={darkMode ? 'Light theme' : 'Dark Roast theme'}
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-latte/25 bg-espresso-deep/40 text-latte transition hover:border-caramel hover:text-caramel sm:inline-flex"
+            >
+              {darkMode ? <Sun className="h-4 w-4 text-caramel" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+            </button>
             {user && (
               <span id="auth-user-label" className="hidden max-w-[110px] truncate text-xs font-semibold text-latte lg:inline">
                 {firstName}
@@ -776,13 +831,21 @@ export const StorefrontApp: React.FC = () => {
                     <li><a href="admin.html" className="text-matcha">Staff Portal</a></li>
                   )}
                 </ul>
+                <button
+                  type="button"
+                  onClick={() => setDarkMode((d) => !d)}
+                  className="mt-auto inline-flex items-center justify-center gap-2 rounded-full border border-line bg-ivory-surface px-4 py-3 text-sm font-semibold text-espresso transition hover:border-caramel"
+                >
+                  {darkMode ? <Sun className="h-4 w-4 text-caramel" aria-hidden="true" /> : <Moon className="h-4 w-4 text-espresso" aria-hidden="true" />}
+                  {darkMode ? 'Light Ivory Theme' : 'Dark Roast Theme'}
+                </button>
               </motion.div>
             </>
           )}
         </AnimatePresence>
       </header>
 
-      <main className="pb-24 md:pb-8">
+      <main className="pb-28 md:pb-8">
         {authNote && (
           <div className="mx-auto mt-3 max-w-6xl px-4 sm:px-6">
             <p className="rounded-xl border border-[#b42318]/25 bg-[#fdf3f2] px-4 py-2.5 text-sm font-medium text-[#b42318]">
@@ -791,19 +854,19 @@ export const StorefrontApp: React.FC = () => {
           </div>
         )}
 
-        {/* Editorial Hero */}
-        <section id="home" className="mx-auto max-w-6xl px-4 py-10 sm:px-6 md:py-16">
-          <div className="grid items-center gap-10 md:grid-cols-[1.05fr_1fr] md:gap-12">
+        {/* Editorial Hero (compact on mobile so menu is reached faster) */}
+        <section id="home" className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 md:py-16">
+          <div className="grid items-center gap-6 md:grid-cols-[1.05fr_1fr] md:gap-12">
             <motion.div
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              className="grid justify-items-start gap-6"
+              className="grid justify-items-start gap-4 sm:gap-6"
             >
               <details className="group relative">
                 <summary
                   id="store-status"
-                  className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-ivory-surface px-4 py-2 text-xs font-semibold text-espresso shadow-xs transition hover:border-caramel"
+                  className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-ivory-surface px-3.5 py-1.5 text-xs font-semibold text-espresso shadow-xs transition hover:border-caramel sm:px-4 sm:py-2"
                 >
                   <span
                     className={`h-2 w-2 rounded-full ${storeStatus.isOpen ? 'bg-matcha' : 'bg-caramel'}`}
@@ -812,7 +875,7 @@ export const StorefrontApp: React.FC = () => {
                   <span>{storeStatus.label}</span>
                   <ChevronDown className="h-3.5 w-3.5 text-muted transition group-open:rotate-180" aria-hidden="true" />
                 </summary>
-                <div className="absolute left-0 top-12 z-20 w-72 rounded-2xl border border-line bg-ivory-surface p-4 shadow-xl">
+                <div className="absolute left-0 top-11 z-20 w-72 rounded-2xl border border-line bg-ivory-surface p-4 shadow-xl">
                   <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.1em] text-matcha">
                     <Clock className="h-3.5 w-3.5" aria-hidden="true" /> Store hours (IST)
                   </p>
@@ -828,26 +891,25 @@ export const StorefrontApp: React.FC = () => {
                 </div>
               </details>
 
-              <h1 className="font-display text-4xl font-semibold leading-[1.08] tracking-[-0.025em] text-espresso sm:text-5xl md:text-[3.5rem]">
+              <h1 className="font-display text-3xl font-semibold leading-[1.08] tracking-[-0.025em] text-espresso sm:text-5xl md:text-[3.5rem]">
                 Your daily ritual, freshly brewed.
               </h1>
 
-              <p className="max-w-lg text-base leading-relaxed text-muted">
-                Roasted in small batches, poured to order, and ready for pickup when you walk in. Explore espresso
-                classics, slow-steeped cold brews, spiced chai, and flaky bakes.
+              <p className="max-w-lg text-sm leading-relaxed text-muted sm:text-base">
+                Small-batch espresso, 16-hour cold brew, spiced chai, and flaky bakes — ready for pickup when you walk in.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                 <motion.a
                   whileTap={{ scale: 0.97 }}
                   href="#menu"
-                  className="inline-flex items-center gap-2 rounded-full bg-caramel px-6 py-3.5 text-sm font-bold text-espresso shadow-sm transition hover:bg-caramel-hover"
+                  className="inline-flex items-center gap-2 rounded-full bg-caramel px-5 py-3 text-sm font-bold text-espresso shadow-sm transition hover:bg-caramel-hover sm:px-6 sm:py-3.5"
                 >
                   Order Now <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </motion.a>
                 <a
                   href="#about"
-                  className="inline-flex items-center rounded-full border border-espresso/20 bg-ivory-surface px-6 py-3.5 text-sm font-semibold text-espresso transition hover:border-espresso"
+                  className="inline-flex items-center rounded-full border border-espresso/20 bg-ivory-surface px-5 py-3 text-sm font-semibold text-espresso transition hover:border-espresso sm:px-6 sm:py-3.5"
                 >
                   Our Story
                 </a>
@@ -858,24 +920,24 @@ export const StorefrontApp: React.FC = () => {
               initial={{ opacity: 0, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.5, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-              className="relative overflow-hidden rounded-[2rem] bg-latte shadow-[0_24px_60px_rgba(44,24,16,0.12)]"
+              className="relative overflow-hidden rounded-[1.5rem] bg-latte shadow-[0_20px_50px_rgba(44,24,16,0.12)] sm:rounded-[2rem]"
             >
               <img
                 src="images/hero-editorial.jpg"
                 alt="Iced caramel latte, rosetta cappuccino, and matcha bowl on warm cream travertine stone"
-                className="aspect-[4/3] w-full object-cover md:aspect-[5/4]"
+                className="aspect-[16/10] w-full object-cover sm:aspect-[4/3] md:aspect-[5/4]"
               />
-              <figcaption className="absolute bottom-4 left-4 rounded-2xl bg-ivory/95 px-4 py-2.5 shadow-md backdrop-blur-sm">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-matcha">Poured fresh daily</p>
-                <p className="text-sm font-semibold text-espresso">Pickup ready in Nagercoil</p>
+              <figcaption className="absolute bottom-3 left-3 rounded-xl bg-ivory/95 px-3.5 py-2 shadow-md backdrop-blur-sm sm:bottom-4 sm:left-4 sm:rounded-2xl sm:px-4 sm:py-2.5">
+                <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-matcha sm:text-[10px]">Poured fresh daily</p>
+                <p className="text-xs font-semibold text-espresso sm:text-sm">Pickup ready in Nagercoil</p>
               </figcaption>
             </motion.figure>
           </div>
         </section>
 
-        {/* Category Filter Strip */}
-        <div className="border-y border-line bg-latte-soft py-3.5">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-2 px-4 sm:px-6">
+        {/* Category Filter Strip (single-line scrollable on mobile with clean clearance) */}
+        <div className="border-y border-line bg-latte-soft py-3 sm:py-3.5">
+          <div className="be-scroll-x mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-3 pb-0.5 sm:flex-wrap sm:justify-center sm:gap-2 sm:px-6">
             {CATEGORIES.map((cat) => {
               const active = activeCategory === cat;
               return (
@@ -886,7 +948,7 @@ export const StorefrontApp: React.FC = () => {
                     setActiveCategory(cat);
                     document.querySelector('#menu')?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className={`rounded-full px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm ${
                     active
                       ? 'bg-espresso text-ivory shadow-xs'
                       : 'border border-line bg-ivory-surface text-charcoal hover:border-caramel'
@@ -899,33 +961,33 @@ export const StorefrontApp: React.FC = () => {
           </div>
         </div>
 
-        {/* Customer Favourites */}
-        <section id="favourites" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        {/* Customer Favourites (compact horizontal snap strip on mobile to minimize scrolling before menu) */}
+        <section id="favourites" className="scroll-mt-20 mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-14">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-8">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-matcha">Signature Picks</p>
-              <h2 className="mt-1 font-display text-3xl font-semibold text-espresso sm:text-4xl">Customer Favourites</h2>
+              <h2 className="mt-1 font-display text-2xl font-semibold text-espresso sm:text-4xl">Customer Favourites</h2>
             </div>
-            <a href="#menu" className="inline-flex items-center gap-1 text-sm font-semibold text-espresso hover:text-caramel">
-              View full menu <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <a href="#menu" className="inline-flex items-center gap-1 text-xs font-semibold text-espresso hover:text-caramel sm:text-sm">
+              Full menu <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
             </a>
           </div>
 
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="be-scroll-x -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
             {loadingProducts
-              ? [0, 1, 2].map((i) => <div key={i} className="be-skeleton h-80 rounded-3xl" />)
+              ? [0, 1, 2].map((i) => <div key={i} className="be-skeleton h-64 w-[76vw] shrink-0 rounded-3xl sm:h-80 sm:w-auto" />)
               : favouriteProducts.map((product, idx) => {
                   const added = justAddedId === product.id;
                   return (
                     <motion.article
                       key={product.id}
-                      initial={{ opacity: 0, y: 16 }}
+                      initial={{ opacity: 0, y: 14 }}
                       whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true, amount: 0.2 }}
-                      transition={{ duration: 0.35, delay: idx * 0.06 }}
-                      className="group overflow-hidden rounded-3xl border border-line bg-ivory-surface shadow-xs transition hover:-translate-y-1 hover:shadow-lg"
+                      viewport={{ once: true, amount: 0.15 }}
+                      transition={{ duration: 0.3, delay: idx * 0.05 }}
+                      className="group w-[76vw] max-w-[290px] shrink-0 snap-start overflow-hidden rounded-3xl border border-line bg-ivory-surface shadow-xs transition hover:-translate-y-1 hover:shadow-lg sm:w-auto sm:max-w-none"
                     >
-                      <div className="aspect-[4/3] overflow-hidden bg-latte-soft">
+                      <div className="aspect-[16/10] overflow-hidden bg-latte-soft sm:aspect-[4/3]">
                         <img
                           src={resolveSiteAsset(product.image)}
                           alt={product.name}
@@ -933,10 +995,10 @@ export const StorefrontApp: React.FC = () => {
                           loading="lazy"
                         />
                       </div>
-                      <div className="flex items-center justify-between gap-3 p-5">
-                        <div>
-                          <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-matcha">{product.category}</p>
-                          <h3 className="font-display text-xl font-semibold text-espresso">{product.name}</h3>
+                      <div className="flex items-center justify-between gap-3 p-4 sm:p-5">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-matcha sm:text-[11px]">{product.category}</p>
+                          <h3 className="truncate font-display text-lg font-semibold text-espresso sm:text-xl">{product.name}</h3>
                           <p className="mt-0.5 text-sm font-semibold text-muted">{money(product.price)}</p>
                         </div>
                         <motion.button
@@ -945,7 +1007,7 @@ export const StorefrontApp: React.FC = () => {
                           onClick={() => quickAdd(product)}
                           disabled={product.stock <= 0}
                           aria-label={`Quick add ${product.name}`}
-                          className={`fav-add-btn inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-bold transition ${
+                          className={`fav-add-btn inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold transition sm:h-11 sm:w-11 ${
                             added
                               ? 'bg-matcha text-white'
                               : 'bg-caramel text-espresso hover:bg-caramel-hover disabled:opacity-40'
@@ -961,50 +1023,53 @@ export const StorefrontApp: React.FC = () => {
         </section>
 
         {/* Full Menu Section */}
-        <section id="menu" className="border-t border-line bg-latte-soft/45 py-14">
+        <section id="menu" className="scroll-mt-20 border-t border-line bg-latte-soft/45 py-10 sm:py-14">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <div className="mb-6 flex flex-col gap-4 lg:mb-8 lg:flex-row lg:items-end lg:justify-between">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-matcha">Full Menu</p>
                 <h2 className="mt-1 font-display text-3xl font-semibold text-espresso sm:text-4xl">Poured to order</h2>
               </div>
 
-              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                <div className="relative flex-1 sm:w-56">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+              {/* Separate full-width search row on mobile; inline row on sm+ */}
+              <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center">
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
                   <input
                     id="menu-search"
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search drinks or notes…"
-                    className="w-full rounded-full border border-line bg-ivory-surface py-2 pl-9 pr-3 text-sm text-charcoal outline-none focus:border-caramel"
+                    placeholder="Search drinks or tasting notes…"
+                    className="w-full rounded-full border border-line bg-ivory-surface py-2.5 pl-10 pr-4 text-sm text-charcoal outline-none focus:border-caramel"
                   />
                 </div>
-                <select
-                  id="menu-sort"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  aria-label="Sort menu"
-                  className="rounded-full border border-line bg-ivory-surface px-4 py-2 text-sm font-medium text-charcoal outline-none focus:border-caramel"
-                >
-                  <option value="featured">Featured</option>
-                  <option value="price-asc">Price: Low to High</option>
-                  <option value="price-desc">Price: High to Low</option>
-                  <option value="name">Name: A–Z</option>
-                </select>
-                <button
-                  type="button"
-                  id="reset-menu"
-                  onClick={() => {
-                    setActiveCategory('All');
-                    setSearchQuery('');
-                    setSortBy('featured');
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full border border-line bg-ivory-surface px-3.5 py-2 text-xs font-semibold text-espresso hover:border-caramel"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Reset
-                </button>
+                <div className="flex items-center gap-2">
+                  <select
+                    id="menu-sort"
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    aria-label="Sort menu"
+                    className="flex-1 rounded-full border border-line bg-ivory-surface px-4 py-2.5 text-sm font-medium text-charcoal outline-none focus:border-caramel sm:flex-none"
+                  >
+                    <option value="featured">Featured</option>
+                    <option value="price-asc">Price: Low to High</option>
+                    <option value="price-desc">Price: High to Low</option>
+                    <option value="name">Name: A–Z</option>
+                  </select>
+                  <button
+                    type="button"
+                    id="reset-menu"
+                    onClick={() => {
+                      setActiveCategory('All');
+                      setSearchQuery('');
+                      setSortBy('featured');
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-ivory-surface px-4 py-2.5 text-xs font-semibold text-espresso hover:border-caramel"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Reset
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1086,14 +1151,19 @@ export const StorefrontApp: React.FC = () => {
                                 : 'bg-ivory/90 text-matcha backdrop-blur-xs'
                             }`}
                           >
-                            {soldOut ? 'Sold out' : lowStock ? `Only ${product.stock} left` : `In stock · ${product.stock}`}
+                            {soldOut ? 'Sold out' : lowStock ? 'Limited' : 'Available'}
                           </span>
+                          {SEASONAL_BANNERS[product.id] && !soldOut && (
+                            <span className="absolute bottom-3 left-3 rounded-full border border-white/20 bg-espresso/85 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-latte backdrop-blur-xs">
+                              {SEASONAL_BANNERS[product.id]}
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex flex-1 flex-col p-4">
                           <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-matcha">{product.category}</p>
                           <h3 className="mt-0.5 font-display text-lg font-semibold text-espresso">{product.name}</h3>
-                          <p className="mt-1 line-clamp-2 flex-1 text-xs leading-relaxed text-muted">{product.description}</p>
+                          <p className="mt-1 flex-1 text-xs font-medium leading-relaxed text-muted">{getTastingNote(product)}</p>
 
                           {prefText && (
                             <p className="mt-2 text-[11px] font-semibold text-matcha">{prefText}</p>
@@ -1287,10 +1357,16 @@ export const StorefrontApp: React.FC = () => {
         </section>
 
         {/* Seasonal Collection */}
-        <section id="seasonal" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-          <div className="mb-8">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-matcha">Seasonal Collection</p>
-            <h2 className="mt-1 font-display text-3xl font-semibold text-espresso sm:text-4xl">Crafted for the season</h2>
+        <section id="seasonal" className="scroll-mt-20 mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 sm:mb-8">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-matcha">Seasonal Collection</p>
+              <h2 className="mt-1 font-display text-3xl font-semibold text-espresso sm:text-4xl">Crafted for the season</h2>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-caramel/35 bg-latte-soft px-3.5 py-1.5 text-[11px] font-bold text-espresso">
+              <Sparkles className="h-3.5 w-3.5 text-caramel" aria-hidden="true" />
+              Limited Winter Roast &amp; Spice Menu
+            </span>
           </div>
           <div className="grid gap-6 md:grid-cols-3">
             {SEASONAL_ITEMS.map((item) => (
@@ -1530,13 +1606,11 @@ export const StorefrontApp: React.FC = () => {
       </main>
 
       {/* Minimal Footer */}
-      <footer className="bg-espresso-deep pb-28 pt-12 text-latte md:pb-8">
+      <footer className="bg-espresso-deep pb-32 pt-12 text-latte md:pb-8">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <a href="#home" className="inline-flex items-center gap-2.5 text-ivory">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-caramel text-espresso">
-                <Coffee className="h-4 w-4" aria-hidden="true" />
-              </span>
+              <BrandLogo size="sm" />
               <span className="font-display text-sm font-semibold tracking-[0.06em]">BEVERAGE EMPIRE</span>
             </a>
             <p className="mt-3 max-w-xs text-xs leading-relaxed text-latte/80">
@@ -1583,7 +1657,7 @@ export const StorefrontApp: React.FC = () => {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 24, opacity: 0 }}
             aria-label="Shopping cart"
-            className="fixed bottom-[4.7rem] left-3 right-3 z-40 rounded-2xl border border-caramel/30 bg-espresso p-4 text-ivory shadow-[0_18px_40px_rgba(30,16,11,0.38)] md:bottom-5 md:left-auto md:right-5 md:w-88"
+            className="fixed bottom-[5.25rem] left-3 right-3 z-40 rounded-2xl border border-caramel/30 bg-espresso p-4 text-ivory shadow-[0_18px_40px_rgba(30,16,11,0.38)] md:bottom-5 md:left-auto md:right-5 md:w-88"
           >
             <div className="flex items-center justify-between gap-3">
               <strong aria-live="polite" className="text-sm font-semibold">

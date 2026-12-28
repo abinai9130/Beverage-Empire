@@ -1,5 +1,6 @@
 import React from 'react';
-import { Coffee, ArrowLeft, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 
 export const PrivacyApp: React.FC = () => {
   return (
@@ -7,9 +8,7 @@ export const PrivacyApp: React.FC = () => {
       <header className="bg-espresso text-ivory">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <a href="index.html" className="inline-flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-caramel text-espresso">
-              <Coffee className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <BrandLogo size="sm" />
             <span className="font-display text-sm font-semibold tracking-[0.06em]">BEVERAGE EMPIRE</span>
           </a>
           <a href="index.html#menu" className="inline-flex items-center gap-1.5 text-xs font-semibold text-latte hover:text-ivory">

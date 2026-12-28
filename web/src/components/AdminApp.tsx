@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   BarChart3,
-  Coffee,
   LogOut,
   Package,
   ReceiptText,
@@ -11,6 +10,7 @@ import {
   Tag,
   Users,
 } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import { money } from '../lib/api';
 import {
   authedFetch,
@@ -224,9 +224,7 @@ export const AdminApp: React.FC = () => {
       <header className="bg-espresso text-ivory">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <a href="index.html" className="inline-flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-caramel text-espresso">
-              <Coffee className="h-5 w-5" aria-hidden="true" />
-            </span>
+            <BrandLogo />
             <span className="font-display text-lg font-semibold">Beverage Empire · Staff</span>
           </a>
           <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
