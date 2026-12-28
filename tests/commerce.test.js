@@ -38,3 +38,16 @@ test('sales averages exclude cancelled and refunded orders', () => {
   assert.equal(summary.averageOrderValue, 200);
   assert.equal(summary.refundedTotal, 60);
 });
+
+test('the daily sales window crosses New Year without dropping empty days', () => {
+  const now = new Date('2026-01-01T00:01:00Z');
+  const orders = ['2025-12-18', '2025-12-19', '2026-01-01'].map(date => ({
+    createdAt: date + 'T00:00:00Z', total: 80,
+  }));
+  const { dailySeries } = commerce.buildAnalytics({ orders, now });
+  assert.equal(dailySeries.length, 14);
+  assert.deepEqual(dailySeries[0], { date: '2025-12-19', orders: 1, revenue: 80 });
+  assert.deepEqual(dailySeries[1], { date: '2025-12-20', orders: 0, revenue: 0 });
+  assert.equal(dailySeries.at(-1).date, '2026-01-01');
+  assert.equal(dailySeries.reduce((sum, day) => sum + day.orders, 0), 2);
+});
