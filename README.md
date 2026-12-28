@@ -3,34 +3,103 @@
 [![CI Checks](https://github.com/abinai9130/Beverage-Empire/actions/workflows/ci.yml/badge.svg)](https://github.com/abinai9130/Beverage-Empire/actions/workflows/ci.yml)
 [![Deploy Beverage Empire to GitHub Pages](https://github.com/abinai9130/Beverage-Empire/actions/workflows/pages.yml/badge.svg)](https://github.com/abinai9130/Beverage-Empire/actions/workflows/pages.yml)
 
-Order coffee and tea for pickup, apply rewards and track your order. Café staff can update inventory, handle refunds and review sales from one dashboard.
+A modern luxury café storefront and staff portal for **Beverage Empire** (Nagercoil, Tamil Nadu). Customers can customize drinks, order ahead for pickup, earn and redeem loyalty points, and track preparation live — while staff manage orders, inventory, coupons, refunds, and revenue analytics from one dashboard.
 
-![Beverage Empire menu and cart](docs/menu-preview.png)
+- **Live Storefront (GitHub Pages):** https://abinai9130.github.io/Beverage-Empire/
+- **Live Backend & Full Stack (Cloud Run):** https://beverage-empire-1077813548759.asia-east1.run.app
 
-## How it works
+![Beverage Empire editorial storefront](docs/hero-preview.png)
 
-Customers can sign in with Google and sync their carts across devices. The Express server checks prices, discounts and stock before recording orders in Firestore. Checkout supports simulated payments and Razorpay.
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| **Frontend** | React + TypeScript (`strict: true`) |
+| **Build Tool** | Vite (multi-page build: storefront, admin, privacy) |
+| **Styling** | Tailwind CSS v4 (`@tailwindcss/vite`) |
+| **Animations** | Motion (`motion/react`, respects `prefers-reduced-motion`) |
+| **Icons** | Lucide (`lucide-react`) |
+| **Backend** | Express.js (`server.js`) |
+| **Database** | Google Cloud Firestore |
+| **Authentication** | Firebase Auth (Google Sign-In, no passwords stored) |
+| **Payments** | Razorpay Standard Checkout + Sandbox test mode |
+| **Deployment** | GitHub Pages (frontend) & Google Cloud Run (full stack) |
+
+## Features
+
+### Storefront & Ordering
+- **Editorial Modern Luxury Café UI:** Warm Espresso (`#2C1810`), Ivory (`#FAF7F2`), Caramel (`#B87544`), Matcha (`#657B58`), Latte (`#E8D5C0`), and Charcoal (`#242424`) with `Fraunces` + `Plus Jakarta Sans` typography.
+- **Product Catalogue:** Live IST store availability popover, category filter strip (`All`, `Coffee`, `Tea`, `Cold Brews`, `Snacks`), search, sorting, stock badges, and shimmer skeleton loading.
+- **Drink Customization:** Modal pill selectors for **Size** (`Regular` / `Large +₹50`), **Sweetness**, **Milk**, and **Ice** — validated and priced server-side.
+- **Quick Add & Micro-Interactions:** One-tap `+` quick add with `✓` confirmation and spring cart animations.
+- **Floating Cart & Slide-Out Checkout Drawer:** Persistent cross-tab cart sync (`BroadcastChannel` + Firestore), coupon codes (`WELCOME10`, `COFFEE50`), loyalty point redemption, `sessionStorage` idempotency retry protection, and verified order receipts.
+
+### Customer Profile & Rewards
+- **Digital Loyalty Card:** Member name, tier badge (`Bronze` → `Matcha Silver` at 100 pts → `Espresso Gold` at 200 pts), live points progress bar, email, order count, and quick jump to orders.
+- **Personalized Recommendations:** Suggested drinks and snack pairings generated from past orders.
+- **Live Order Timeline & Order Again:** Visual step-by-step preparation tracker (`confirmed` → `preparing` → `ready` → `completed`), one-click repeat ordering, and customer cancellation with stock restock and refund handling.
+- **Mobile-First Experience:** Fixed bottom navigation (`Home`, `Menu`, `Orders`, `Profile`, `Cart` badge), slide-over mobile drawer, and overflow-free layout down to `320px`.
+- **Brand-Matched Pages:** Consistent Espresso/Ivory styling across the storefront, `/login` (`index1.html`), `/privacy`, and `/admin`.
+
+### Staff Admin Dashboard (`/admin`)
+- Protected by Firebase Auth + server-side admin RBAC.
+- **Analytics:** KPI cards, 14-day revenue bar chart, top products, and low-stock alerts.
+- **Operations:** Live order status transitions, safe idempotent refunds, inventory/pricing editor, coupon CRUD, and customer directory.
+
+![Beverage Empire menu grid](docs/menu-preview.png)
+
+## Project Structure
+
+```text
+web/
+  index.html, admin.html, privacy.html   # Vite multi-page HTML shells
+  public/images/                         # Editorial studio product photography
+  src/
+    components/                          # StorefrontApp, CheckoutDrawer, CustomizeModal, AdminApp, PrivacyApp
+    entries/                             # main.tsx, admin.tsx, privacy.tsx
+    lib/                                 # api.ts, firebase-client.ts, store-hours.ts, types.ts
+    index.css                            # Tailwind CSS v4 theme tokens
+server.js                                # Express API, pricing/coupon/stock verification, static serving (dist/ with site/ fallback)
+lib/commerce.js                          # Shared commerce & analytics calculations
+index1.html, style.css, valid.js         # Brand-matched standalone /login page
+tests/                                   # Unit, integration, and offline browser E2E tests
+```
+
+## Local Development
+
+Requires Node.js 22+ and Chrome/Chromium (for browser E2E tests).
+
+1. Install dependencies:
+   ```sh
+   npm ci
+   ```
+2. Configure environment variables using [.env.example](.env.example) (keep `.env` out of Git). Use a dedicated Firebase project and sandbox payments during development.
+3. Build and run the Express server serving the React app:
+   ```sh
+   npm run build
+   npm start
+   ```
+   Open [http://localhost:8080](http://localhost:8080).
+
+   For hot-reloading UI development, run `npm run dev` alongside `npm start` (Vite proxies `/api` to `http://localhost:8080`).
 
 ## Testing
 
-Use Node.js 22 or later and Chrome or Chromium. The browser suite simulates sign-in and payments.
-
 ```sh
-npm ci
-npm run check
-npm test
-npm run test:e2e
+npm run typecheck   # TypeScript strict check (tsc --noEmit)
+npm run build       # Vite production build -> dist/
+npm run check       # Node syntax check on backend & legacy modules
+npm test            # 21 unit & full-stack integration tests
+npm run test:e2e    # Offline CDN-independent browser E2E suite
 ```
 
-### What the tests cover
+### What the Tests Cover
+- **[`tests/commerce.test.js`](tests/commerce.test.js):** Coupon eligibility, percentage rounding/caps, loyalty accrual, sales averages, New Year daily windows, and inventory alert sorting.
+- **[`tests/integration.test.js`](tests/integration.test.js):** Server-verified pricing, drink customization validation (`Large +₹50` & invalid-option `400`), concurrent idempotent checkouts, atomic stock rollback, Razorpay signature & webhook verification, concurrent duplicate-refund locks, and admin RBAC.
+- **[`tests/browser.e2e.js`](tests/browser.e2e.js):** Cross-tab cart sync, checkout with `WELCOME10` and idempotency key persistence, Razorpay `<dialog>` Top Layer handoff, cancel/refund restocking, customization modal, recommendations, order again, digital loyalty card, mobile bottom navigation (`375px` & `320px`), and admin dashboard views.
 
-- [Integration tests](tests/integration.test.js) check pricing, duplicate checkout requests and inventory rollback when an item sells out.
-- [Browser tests](tests/browser.e2e.js) follow a customer from adding a drink to cancelling a paid order. They check that stock returns to its original level and the staff dashboard shows the refund.
+## Deployment Notes
 
-A passing browser run verifies the simulated checkout flow. Verify Google sign-in and Razorpay Test Mode separately before deploying payment changes.
-
-## Local development
-
-Use a dedicated Firebase development project and configure its web app and Google Cloud Application Default Credentials. Review [.env.example](.env.example) for local settings. Keep secrets out of Git and use sandbox payments during development.
-
-Run `npm start` and open [localhost:8080](http://localhost:8080).
+- **GitHub Pages** builds `dist/` via `.github/workflows/pages.yml` on every push to `main`.
+- **Cloud Run** runs `node server.js` directly with pre-built `dist/` assets (runtime dependencies stay slim: `express` and `firebase-admin`). The current Cloud Run deployment runs safely in `sandbox` payment mode until Secret Manager is enabled for live Razorpay keys.
+- Verify real Google Sign-In and Razorpay Test Mode transactions separately before enabling live commercial payments.
