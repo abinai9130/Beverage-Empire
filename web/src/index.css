@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
   --color-espresso: #2C1810;
@@ -7,8 +8,8 @@
   --color-ivory-surface: #FFFFFF;
   --color-caramel: #B87544;
   --color-caramel-hover: #9E6034;
-  --color-matcha: #657B58;
-  --color-matcha-dark: #4F6344;
+  --color-matcha: #4F6344;
+  --color-matcha-dark: #3E4F35;
   --color-latte: #E8D5C0;
   --color-latte-soft: #F3E8DC;
   --color-charcoal: #242424;

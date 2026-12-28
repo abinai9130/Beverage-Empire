@@ -1,0 +1,28 @@
+name: Health Monitor
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # Daily at 06:00 UTC (11:30 AM IST)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uptime:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Cloud Run API health & config
+        run: |
+          set -euo pipefail
+          BASE="https://beverage-empire-1077813548759.asia-east1.run.app"
+          curl -fsS --retry 3 --retry-delay 3 "$BASE/api/health" | grep -q '"ok":true'
+          curl -fsS --retry 3 --retry-delay 3 "$BASE/api/config" | grep -q '"projectId":"primordial-airship-34flp"'
+          echo "Cloud Run healthy."
+
+      - name: Check GitHub Pages storefront
+        run: |
+          set -euo pipefail
+          BODY="$(curl -fsS --retry 3 --retry-delay 3 https://abinai9130.github.io/Beverage-Empire/)"
+          echo "$BODY" | grep -q '<div id="root"></div>'
+          echo "GitHub Pages healthy."

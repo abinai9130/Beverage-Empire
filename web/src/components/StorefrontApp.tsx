@@ -925,6 +925,8 @@ export const StorefrontApp: React.FC = () => {
               <img
                 src="images/hero-editorial.jpg"
                 alt="Iced caramel latte, rosetta cappuccino, and matcha bowl on warm cream travertine stone"
+                fetchPriority="high"
+                decoding="async"
                 className="aspect-[16/10] w-full object-cover sm:aspect-[4/3] md:aspect-[5/4]"
               />
               <figcaption className="absolute bottom-3 left-3 rounded-xl bg-ivory/95 px-3.5 py-2 shadow-md backdrop-blur-sm sm:bottom-4 sm:left-4 sm:rounded-2xl sm:px-4 sm:py-2.5">
@@ -1388,7 +1390,7 @@ export const StorefrontApp: React.FC = () => {
                   <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-matcha">{item.eyebrow}</p>
                   <h3 className="mt-1 font-display text-xl font-semibold text-espresso">{item.title}</h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-muted">{item.desc}</p>
-                  <p className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-caramel">
+                  <p className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-[#8C5328] dark:text-[#E2A472]">
                     {money(item.price)} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </p>
                 </div>
@@ -1401,7 +1403,7 @@ export const StorefrontApp: React.FC = () => {
         <section id="rewards" className="bg-espresso py-14 text-ivory">
           <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:items-center">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-caramel">Loyalty Rewards</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#E2A472]">Loyalty Rewards</p>
               <h2 className="mt-1 font-display text-3xl font-semibold sm:text-4xl">Every cup brings your next one closer.</h2>
               <p className="mt-3 max-w-md text-sm leading-relaxed text-latte">
                 Sign in with Google before checkout to earn rewards automatically on every pickup order — no punch cards needed.
@@ -1416,7 +1418,7 @@ export const StorefrontApp: React.FC = () => {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[10px] font-bold tracking-[0.18em] text-caramel">BEVERAGE EMPIRE</p>
+                    <p className="text-[10px] font-bold tracking-[0.18em] text-[#E2A472]">BEVERAGE EMPIRE</p>
                     <p id="loyalty-card-name" className="mt-1 font-display text-xl font-semibold text-ivory">
                       {user ? user.displayName || user.email || 'Member' : 'Guest Member'}
                     </p>
@@ -1491,7 +1493,7 @@ export const StorefrontApp: React.FC = () => {
                 ['COFFEE50', '₹50 off orders of ₹300 or more'],
               ].map(([val, label]) => (
                 <div key={val} className="rounded-2xl border border-latte/15 bg-white/5 p-5">
-                  <p className="font-display text-xl font-semibold text-caramel">{val}</p>
+                  <p className="font-display text-xl font-semibold text-[#E2A472]">{val}</p>
                   <p className="mt-1 text-xs text-latte">{label}</p>
                 </div>
               ))}
@@ -1569,7 +1571,7 @@ export const StorefrontApp: React.FC = () => {
         {/* Newsletter */}
         <section className="mx-auto max-w-4xl px-4 py-14 sm:px-6">
           <div className="rounded-[2rem] bg-espresso px-6 py-10 text-center text-ivory shadow-xl sm:px-12">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-caramel">Stay in the loop</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#E2A472]">Stay in the loop</p>
             <h2 className="mt-1 font-display text-3xl font-semibold">Seasonal roasts &amp; member offers</h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-latte">
               Get occasional notes when we release small-batch beans, seasonal teas, or café offers.
@@ -1618,7 +1620,7 @@ export const StorefrontApp: React.FC = () => {
             </p>
           </div>
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-[0.12em] text-ivory">Explore</h4>
+            <h3 className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ivory">Explore</h3>
             <ul className="mt-3 grid gap-2 text-xs">
               <li><a href="#favourites" className="hover:text-ivory">Favourites</a></li>
               <li><a href="#menu" className="hover:text-ivory">Full Menu</a></li>
@@ -1626,7 +1628,7 @@ export const StorefrontApp: React.FC = () => {
             </ul>
           </div>
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-[0.12em] text-ivory">Cafe</h4>
+            <h3 className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ivory">Cafe</h3>
             <ul className="mt-3 grid gap-2 text-xs">
               <li><a href="#about" className="hover:text-ivory">Our Story</a></li>
               <li><a href="#rewards" className="hover:text-ivory">Rewards</a></li>
@@ -1634,7 +1636,7 @@ export const StorefrontApp: React.FC = () => {
             </ul>
           </div>
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-[0.12em] text-ivory">Info</h4>
+            <h3 className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ivory">Info</h3>
             <ul className="mt-3 grid gap-2 text-xs">
               <li><a href="privacy.html" className="hover:text-ivory">Privacy Policy</a></li>
               <li><a href="admin.html" className="hover:text-ivory">Staff Portal</a></li>

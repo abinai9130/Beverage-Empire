@@ -1,0 +1,38 @@
+# Operations: Monitoring, Backups & Live Razorpay Setup
+
+## 1. Automated Uptime Monitoring (Active)
+- **GitHub Actions Health Monitor:** [`.github/workflows/health-monitor.yml`](../.github/workflows/health-monitor.yml) checks both:
+  - Cloud Run API: `GET /api/health` and `GET /api/config` (`https://beverage-empire-1077813548759.asia-east1.run.app`)
+  - GitHub Pages storefront: `https://abinai9130.github.io/Beverage-Empire/`
+- Runs daily at **06:00 UTC (11:30 AM IST)** and on demand via `workflow_dispatch`. GitHub notifies the repository owner if a check fails.
+
+## 2. Cloud Monitoring Alerts (Requires Upgraded GCP Billing)
+When project `primordial-airship-34flp` is upgraded off Starter Tier, enable Cloud Monitoring and add:
+- **Uptime check** on `/api/health` every 5 minutes with email alert.
+- **Error-rate alert** for Cloud Run HTTP `5xx` responses (> 2% over 5 min).
+- **Latency alert** for p95 request latency > 2 s.
+
+## 3. Firestore Backups
+Run an on-demand export (requires a GCS bucket and upgraded GCP billing):
+```sh
+gcloud firestore export gs://<backup-bucket>/beverage-empire-$(date +%Y%m%d) \
+  --database=beverage-empire-db \
+  --project=primordial-airship-34flp
+```
+Recommended schedule: daily export with a 30-day retention lifecycle rule, plus periodic restore testing into a staging database.
+
+## 4. Enabling Deployed Razorpay Test Mode on Cloud Run
+The current Cloud Run project is on **Starter Tier**, where Secret Manager is disabled, so the deployed backend runs safely in `sandbox` payment mode (`razorpayKeyId: null`). Never store Razorpay secrets in plaintext environment variables.
+
+Once billing/Secret Manager is enabled on `primordial-airship-34flp`:
+1. Rotate `RAZORPAY_KEY_SECRET` in the Razorpay Dashboard.
+2. Create secrets in Secret Manager: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`.
+3. Configure the Razorpay webhook URL:
+   `https://beverage-empire-dxla7iqyya-de.a.run.app/api/webhooks/razorpay`
+4. Redeploy Cloud Run with `--set-secrets` referencing those secrets, then run one live Test Mode checkout and refund check.
+
+## 5. Fast Rollback
+```sh
+gcloud run revisions list --service=beverage-empire --region=asia-east1 --project=primordial-airship-34flp
+gcloud run services update-traffic beverage-empire --to-revisions=<PREVIOUS_REV>=100 --region=asia-east1 --project=primordial-airship-34flp
+```
