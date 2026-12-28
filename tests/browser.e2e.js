@@ -680,6 +680,9 @@ async function installOfflineRoutes(context, baseUrl, db, unexpectedExternalRequ
     const orderCard = tab1.locator('#order-history .order-history-item').first();
     assert.ok((await orderCard.textContent()).includes('Total ₹450'));
     assert.ok((await orderCard.textContent()).includes('+45 pts'));
+    assert.equal(await orderCard.locator('.reorder-btn').isVisible(), true);
+    assert.equal(await tab1.locator('#recommendations').isVisible(), true);
+    assert.equal(await tab1.locator('#loyalty-card').isVisible(), true);
     await orderCard.locator('.cancel-order-btn').click();
     await tab1.waitForFunction(
       () => document.querySelector('#order-history .status-pill')?.textContent === 'Refunded',
@@ -691,6 +694,16 @@ async function installOfflineRoutes(context, baseUrl, db, unexpectedExternalRequ
       return d.products.find((p) => p.productId === 'cappuccino')?.stock;
     });
     assert.equal(stockAfterCancel, 30);
+
+    // 6c. Product customization modal adds server-verified Large (+₹50) surcharge cleanly.
+    await tab1.locator('.menu-item[data-product-id="cappuccino"] .card-customize-btn').click();
+    await tab1.waitForSelector('#customize-modal[open]', { timeout: 5000 });
+    await tab1.locator('#customize-form label:has(input[name="size"][value="Large"])').click();
+    await tab1.locator('#customize-form label:has(input[name="milk"][value="Oat"])').click();
+    assert.ok((await tab1.locator('#customize-save-btn').textContent()).includes('₹550'));
+    await tab1.locator('#customize-save-btn').click();
+    await tab1.waitForFunction(() => document.querySelector('#cart strong')?.textContent.includes('₹550'), { timeout: 5000 });
+    await tab1.locator('#cart-action').click();
 
     // 7. Admin gate denies non-admin customer; allows admin stub & loads Analytics / Orders / Inventory.
     await tab1.goto(`${baseUrl}/admin`, { waitUntil: 'domcontentloaded' });
@@ -719,11 +732,12 @@ async function installOfflineRoutes(context, baseUrl, db, unexpectedExternalRequ
     await tab1.waitForFunction(() => document.querySelector('#auth-action-btn')?.textContent === 'Sign in', { timeout: 5000 });
     assert.equal(await tab1.locator('#order-history').isHidden(), true);
 
-    // 8. Mobile horizontal overflow check at 375x812 and 320x568.
+    // 8. Mobile horizontal overflow & bottom navigation check at 375x812 and 320x568.
     for (const vp of [{ width: 375, height: 812 }, { width: 320, height: 568 }]) {
       await tab1.setViewportSize(vp);
       await tab1.goto(baseUrl, { waitUntil: 'domcontentloaded' });
       await tab1.waitForSelector('.menu-item', { timeout: 10000 });
+      assert.equal(await tab1.locator('.mobile-bottom-nav').isVisible(), true);
       const overflow = await tab1.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(overflow <= 0, `Horizontal overflow at ${vp.width}px: ${overflow}px`);
     }
@@ -734,7 +748,8 @@ async function installOfflineRoutes(context, baseUrl, db, unexpectedExternalRequ
 
     console.log(
       'E2E PASS: offline CDN independence, menu/cart race, cross-tab sync, privacy page, ' +
-      'stubbed auth checkout (WELCOME10 + sandbox + stock + refund), admin dashboard, sign-out privacy, mobile overflow.'
+      'stubbed auth checkout (WELCOME10 + sandbox + stock + refund), customize modal, ' +
+      'recommendations, order again, digital loyalty card, mobile bottom nav, admin dashboard, mobile overflow.'
     );
   } finally {
     await browser.close();

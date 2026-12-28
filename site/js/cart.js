@@ -41,6 +41,7 @@ import { apiUrl } from './api.js';
 
   // Shared-device privacy: remove legacy order history PII from localStorage immediately.
   const CART_KEY = 'beverage-empire.cart.v2';
+  const PREFS_KEY = 'beverage-empire.prefs.v1';
   const CHECKOUT_KEY = 'beverage-empire.checkout-key.v1'; // Non-PII idempotency key preserved across refreshes.
   try {
     localStorage.removeItem('beverage-empire.orders.v1');
@@ -58,7 +59,47 @@ import { apiUrl } from './api.js';
   let products = [];
   let controlsByProductId = new Map();
   let quantities = readLocalCart();
+  let customizations = readLocalPrefs();
   let cleared = null;
+
+  function readLocalPrefs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(PREFS_KEY));
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function writeLocalPrefs() {
+    try {
+      if (Object.keys(customizations).length === 0) localStorage.removeItem(PREFS_KEY);
+      else localStorage.setItem(PREFS_KEY, JSON.stringify(customizations));
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
+  function formatPrefs(pref) {
+    if (!pref || typeof pref !== 'object') return '';
+    return ['size', 'milk', 'sweetness', 'ice']
+      .map((k) => pref[k])
+      .filter((v) => v && v !== 'Whole' && !(v === 'Regular'))
+      .join(' · ');
+  }
+
+  function triggerBump(el) {
+    if (!el) return;
+    el.classList.remove('is-bumped');
+    void el.offsetWidth;
+    el.classList.add('is-bumped');
+    setTimeout(() => el.classList.remove('is-bumped'), 400);
+  }
+
+  function bumpCartUi() {
+    triggerBump(document.querySelector('#nav-cart-btn'));
+    triggerBump(cart);
+  }
   let currentUser = null;
   let customerProfile = { loyaltyPoints: 0 };
   let appPaymentMode = 'sandbox';
@@ -204,6 +245,7 @@ import { apiUrl } from './api.js';
 
   function clearPrivateUiState() {
     customerProfile = { loyaltyPoints: 0 };
+    updateLoyaltyCard(0);
     appliedCoupon = null;
     clearCheckoutKey();
     if (loyaltyBanner) {
@@ -248,9 +290,10 @@ import { apiUrl } from './api.js';
           const next = { ...quantities };
           const maxStock = Number.isFinite(Number(product.stock)) ? Number(product.stock) : 99;
           const updated = Math.max(0, Math.min(99, maxStock, (next[product.productId] || 0) + delta));
-          if (updated === 0) delete next[product.productId];
+          if (updated === 0) { delete next[product.productId]; delete customizations[product.productId]; writeLocalPrefs(); }
           else next[product.productId] = updated;
           applyCartChange(next);
+          if (delta > 0) bumpCartUi();
         };
         return el;
       };
@@ -288,15 +331,26 @@ import { apiUrl } from './api.js';
         }
       }
       if (qty > 0) {
-        const lineSubtotal = qty * product.price;
+        const pref = product.category !== 'Snacks' ? customizations[product.productId] || null : null;
+        const surcharge = pref?.size === 'Large' ? 50 : 0;
+        const lineSubtotal = qty * (product.price + surcharge);
         subtotal += lineSubtotal;
         itemSavings += qty * Math.max(0, product.regularPrice - product.price);
         units += qty;
 
         const row = document.createElement('li');
+        const labelWrap = document.createElement('span');
+        labelWrap.textContent = `${product.name} × ${qty}`;
+        const prefText = formatPrefs(pref);
+        if (prefText) {
+          const note = document.createElement('small');
+          note.className = 'item-pref-note';
+          note.textContent = prefText;
+          labelWrap.append(note);
+        }
         const amount = document.createElement('b');
         amount.textContent = money(lineSubtotal);
-        row.append(`${product.name} × ${qty}`, amount);
+        row.append(labelWrap, amount);
         rows.push(row);
       }
     }
@@ -328,6 +382,12 @@ import { apiUrl } from './api.js';
       navCartCount.textContent = String(calc.units);
       navCartCount.hidden = calc.units === 0;
     }
+    const bottomCartCount = document.querySelector('#bottom-cart-count');
+    if (bottomCartCount) {
+      bottomCartCount.textContent = String(calc.units);
+      bottomCartCount.hidden = calc.units === 0;
+    }
+    updateLoyaltyCard(calc.availablePts);
 
     if (redeemHint) {
       redeemHint.textContent = `${calc.availablePts} pts available (1 pt = ₹1 off)`;
@@ -355,6 +415,34 @@ import { apiUrl } from './api.js';
       orderDialog.querySelector('.cart-savings').textContent = parts.length
         ? `${parts.join(' · ')} (verified at checkout)`
         : 'Final prices verified on order confirmation';
+    }
+  }
+
+  function updateLoyaltyCard(pts) {
+    const memberEl = document.querySelector('#loyalty-card-name');
+    const tierEl = document.querySelector('#loyalty-card-tier');
+    const ptsEl = document.querySelector('#loyalty-card-points');
+    const barEl = document.querySelector('#loyalty-card-bar');
+    const trackEl = document.querySelector('#loyalty-card-progress');
+    const statusEl = document.querySelector('#loyalty-card-status');
+    if (!ptsEl || !barEl || !statusEl) return;
+
+    const safePts = Math.max(0, Math.floor(Number(pts || 0)));
+    const goal = safePts >= 200 ? 500 : safePts >= 100 ? 200 : 100;
+    const tier = safePts >= 200 ? 'Espresso Gold' : safePts >= 100 ? 'Matcha Silver' : 'Bronze';
+    const pct = Math.min(100, Math.round((safePts / goal) * 100));
+
+    if (memberEl) memberEl.textContent = currentUser ? (currentUser.displayName || currentUser.email || 'Member') : 'Guest Member';
+    if (tierEl) tierEl.textContent = tier;
+    ptsEl.textContent = String(safePts);
+    barEl.style.width = `${pct}%`;
+    if (trackEl) trackEl.setAttribute('aria-valuenow', String(pct));
+    if (!currentUser) {
+      statusEl.textContent = 'Sign in to track points toward your next ₹100 reward.';
+    } else if (safePts >= 100) {
+      statusEl.textContent = `Redeem ${safePts} pts for ${money(safePts)} off your next pickup!`;
+    } else {
+      statusEl.textContent = `${100 - safePts} more pts to unlock a ₹100 reward.`;
     }
   }
 
@@ -420,7 +508,10 @@ import { apiUrl } from './api.js';
       const itemsLine = document.createElement('p');
       itemsLine.className = 'order-history-items';
       itemsLine.textContent = (entry.items || [])
-        .map((item) => `${item.name} × ${item.quantity}`)
+        .map((item) => {
+          const prefStr = formatPrefs(item.customization);
+          return `${item.name} × ${item.quantity}${prefStr ? ` (${prefStr})` : ''}`;
+        })
         .join(', ');
 
       const payLabel = entry.payment?.status ? ` · Payment: ${entry.payment.status.replace('_', ' ')}` : '';
@@ -434,6 +525,36 @@ import { apiUrl } from './api.js';
         ` · #${String(entry.orderId || '').slice(0, 8)}`;
 
       li.append(head, timeline, itemsLine, totalLine);
+
+      const actionsRow = document.createElement('div');
+      actionsRow.className = 'order-card-actions';
+
+      const reorderBtn = document.createElement('button');
+      reorderBtn.type = 'button';
+      reorderBtn.className = 'reorder-btn';
+      reorderBtn.textContent = 'Order again';
+      reorderBtn.onclick = () => {
+        const next = { ...quantities };
+        let added = 0;
+        for (const item of entry.items || []) {
+          const prod = products.find((p) => p.productId === item.productId);
+          if (!prod || prod.stock === 0) continue;
+          const desired = Math.min(99, prod.stock, (next[item.productId] || 0) + Number(item.quantity || 1));
+          if (desired > 0) {
+            next[item.productId] = desired;
+            if (item.customization) customizations[item.productId] = item.customization;
+            added++;
+          }
+        }
+        if (added > 0) {
+          cleared = null;
+          writeLocalPrefs();
+          applyCartChange(next);
+          bumpCartUi();
+          checkout.click();
+        }
+      };
+      actionsRow.append(reorderBtn);
 
       if (entry.status === 'confirmed') {
         const cancelBtn = document.createElement('button');
@@ -457,8 +578,10 @@ import { apiUrl } from './api.js';
             cancelBtn.textContent = err.message || 'Cancel failed';
           }
         };
-        li.append(cancelBtn);
+        actionsRow.append(cancelBtn);
       }
+
+      li.append(actionsRow);
 
       return li;
     });
@@ -612,7 +735,10 @@ import { apiUrl } from './api.js';
     const redeemPoints = Math.max(0, Math.floor(Number(redeemInput?.value || 0)));
     const items = Object.entries(quantities)
       .filter(([, qty]) => qty > 0)
-      .map(([productId, quantity]) => ({ productId, quantity }));
+      .map(([productId, quantity]) => {
+        const pref = customizations[productId];
+        return pref ? { productId, quantity, customization: pref } : { productId, quantity };
+      });
 
     if (!items.length) {
       setError('Your cart is empty.');
@@ -739,6 +865,8 @@ import { apiUrl } from './api.js';
       closeOrder.textContent = 'Done';
 
       clearCheckoutKey();
+      customizations = {};
+      writeLocalPrefs();
       appliedCoupon = null;
       if (couponInput) couponInput.value = '';
       if (couponStatus) couponStatus.textContent = '';
@@ -775,6 +903,66 @@ import { apiUrl } from './api.js';
 
   window.addEventListener('beverage:menu-ready', (event) => hydrateMenu(event.detail?.products));
   if (window.__BEVERAGE_MENU__?.products) hydrateMenu(window.__BEVERAGE_MENU__.products);
+
+  // Product Customization Modal Controller
+  const custModal = document.querySelector('#customize-modal');
+  const custForm = document.querySelector('#customize-form');
+  const custTitle = document.querySelector('#customize-title');
+  const custDesc = document.querySelector('#customize-base-desc');
+  const custSaveBtn = document.querySelector('#customize-save-btn');
+  const custCloseBtn = document.querySelector('#close-customize');
+  let activeCustProduct = null;
+
+  function updateCustPriceLabel() {
+    if (!activeCustProduct || !custForm || !custSaveBtn) return;
+    const size = custForm.elements.size?.value || 'Regular';
+    const extra = size === 'Large' ? 50 : 0;
+    const total = Number(activeCustProduct.price) + extra;
+    custSaveBtn.textContent = `Save & Add · ${money(total)}`;
+  }
+
+  if (custModal && custForm) {
+    custForm.addEventListener('change', updateCustPriceLabel);
+    if (custCloseBtn) custCloseBtn.addEventListener('click', () => custModal.close());
+    custForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!activeCustProduct) return;
+      const fd = new FormData(custForm);
+      const pref = {
+        size: String(fd.get('size') || 'Regular'),
+        sweetness: String(fd.get('sweetness') || 'Regular'),
+        milk: String(fd.get('milk') || 'Whole'),
+        ice: String(fd.get('ice') || 'Regular'),
+      };
+      customizations[activeCustProduct.productId] = pref;
+      writeLocalPrefs();
+      const next = { ...quantities };
+      const maxStock = Number.isFinite(Number(activeCustProduct.stock)) ? Number(activeCustProduct.stock) : 99;
+      next[activeCustProduct.productId] = Math.max(1, Math.min(99, maxStock, next[activeCustProduct.productId] || 1));
+      cleared = null;
+      applyCartChange(next);
+      bumpCartUi();
+      custModal.close();
+    });
+
+    window.addEventListener('beverage:customize', (event) => {
+      const product = event.detail?.product;
+      if (!product) return;
+      activeCustProduct = product;
+      if (custTitle) custTitle.textContent = product.name;
+      if (custDesc) custDesc.textContent = product.description || '';
+      const saved = customizations[product.productId] || {};
+      ['size', 'sweetness', 'milk', 'ice'].forEach((k) => {
+        const val = saved[k] || (k === 'milk' ? 'Whole' : 'Regular');
+        const radio = custForm.querySelector(`input[name="${k}"][value="${val}"]`);
+        if (radio) radio.checked = true;
+      });
+      const iceGroup = document.querySelector('#cust-ice-group');
+      if (iceGroup) iceGroup.hidden = product.category === 'Snacks';
+      updateCustPriceLabel();
+      custModal.showModal();
+    });
+  }
 
   window.addEventListener('beverage:sign-out', () => {
     writeLocalCart({}, true);
@@ -853,6 +1041,7 @@ import { apiUrl } from './api.js';
               .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
               .slice(0, 25);
             renderOrderHistory(list);
+            window.dispatchEvent(new CustomEvent('beverage:orders-loaded', { detail: { orders: list } }));
           },
           (err) => handleFirestoreError(err, OperationType.LIST, 'orders')
         );

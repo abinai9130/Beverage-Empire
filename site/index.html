@@ -179,6 +179,14 @@
                     </details>
                 </div>
 
+                <div id="recommendations" class="recommendations-strip" hidden>
+                    <div class="rec-header">
+                        <p class="eyebrow">Picked For You</p>
+                        <p class="rec-subtitle">Based on your past orders</p>
+                    </div>
+                    <div id="recommendations-grid" class="rec-grid"></div>
+                </div>
+
                 <div id="menu-list" class="menu-grid"></div>
             </div>
         </section>
@@ -215,7 +223,7 @@
             </div>
         </section>
 
-<!-- Loyalty Rewards -->
+<!-- Digital Loyalty Card & Rewards -->
         <section class="section rewards" id="rewards">
             <div class="container">
                 <div class="rewards-card">
@@ -223,6 +231,24 @@
                         <p class="eyebrow eyebrow-light">Loyalty Rewards</p>
                         <h2 class="rewards-title">Every cup brings your next one closer.</h2>
                         <p class="rewards-desc">Sign in with Google before checkout to earn rewards automatically on every pickup order — no punch cards needed.</p>
+
+                        <div class="digital-loyalty-card" id="loyalty-card" aria-label="Digital loyalty card">
+                            <div class="dlc-top">
+                                <div>
+                                    <p class="dlc-brand">BEVERAGE EMPIRE</p>
+                                    <p id="loyalty-card-name" class="dlc-member">Guest Member</p>
+                                </div>
+                                <span id="loyalty-card-tier" class="dlc-tier">Bronze</span>
+                            </div>
+                            <div class="dlc-points-row">
+                                <span id="loyalty-card-points" class="dlc-points">0</span>
+                                <span class="dlc-points-unit">pts available</span>
+                            </div>
+                            <div class="dlc-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loyalty-card-progress">
+                                <div class="dlc-progress-fill" id="loyalty-card-bar"></div>
+                            </div>
+                            <p id="loyalty-card-status" class="dlc-status">Sign in to track points toward your next ₹100 reward.</p>
+                        </div>
                     </div>
                     <div class="rewards-perks">
                         <div class="perk-item">
@@ -488,6 +514,88 @@
             </div>
         </form>
     </dialog>
+
+<!-- Product Customization Modal -->
+    <dialog id="customize-modal" class="customize-modal" aria-labelledby="customize-title">
+        <form id="customize-form" class="customize-form">
+            <div class="drawer-header">
+                <div>
+                    <p class="eyebrow">Customize Drink</p>
+                    <h2 id="customize-title">Cappuccino</h2>
+                </div>
+                <button type="button" id="close-customize" class="drawer-close-btn">Cancel</button>
+            </div>
+            <div class="customize-body">
+                <p id="customize-base-desc" class="order-account"></p>
+
+                <fieldset class="cust-group" data-group="size">
+                    <legend>Size</legend>
+                    <div class="cust-pills">
+                        <label class="cust-pill"><input type="radio" name="size" value="Regular" checked><span>Regular</span></label>
+                        <label class="cust-pill"><input type="radio" name="size" value="Large"><span>Large <em>+₹50</em></span></label>
+                    </div>
+                </fieldset>
+
+                <fieldset class="cust-group" data-group="sweetness">
+                    <legend>Sweetness</legend>
+                    <div class="cust-pills">
+                        <label class="cust-pill"><input type="radio" name="sweetness" value="Regular" checked><span>Regular</span></label>
+                        <label class="cust-pill"><input type="radio" name="sweetness" value="Less Sugar"><span>Less Sugar</span></label>
+                        <label class="cust-pill"><input type="radio" name="sweetness" value="Unsweetened"><span>Unsweetened</span></label>
+                    </div>
+                </fieldset>
+
+                <fieldset class="cust-group" data-group="milk">
+                    <legend>Milk</legend>
+                    <div class="cust-pills">
+                        <label class="cust-pill"><input type="radio" name="milk" value="Whole" checked><span>Whole</span></label>
+                        <label class="cust-pill"><input type="radio" name="milk" value="Oat"><span>Oat</span></label>
+                        <label class="cust-pill"><input type="radio" name="milk" value="Almond"><span>Almond</span></label>
+                        <label class="cust-pill"><input type="radio" name="milk" value="None"><span>None</span></label>
+                    </div>
+                </fieldset>
+
+                <fieldset class="cust-group" data-group="ice" id="cust-ice-group">
+                    <legend>Ice</legend>
+                    <div class="cust-pills">
+                        <label class="cust-pill"><input type="radio" name="ice" value="Regular" checked><span>Regular</span></label>
+                        <label class="cust-pill"><input type="radio" name="ice" value="Less Ice"><span>Less Ice</span></label>
+                        <label class="cust-pill"><input type="radio" name="ice" value="No Ice"><span>No Ice</span></label>
+                    </div>
+                </fieldset>
+            </div>
+            <div class="drawer-footer">
+                <button type="submit" id="customize-save-btn" class="button drawer-submit">Add to bag</button>
+            </div>
+        </form>
+    </dialog>
+
+<!-- Mobile Bottom Navigation -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile quick navigation">
+        <a href="#home" class="mbn-item" data-mbn="home">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+            <span>Home</span>
+        </a>
+        <a href="#menu" class="mbn-item" data-mbn="menu">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z"/><path d="M16 10h2a2.5 2.5 0 0 1 0 5h-2"/></svg>
+            <span>Menu</span>
+        </a>
+        <button type="button" class="mbn-item" id="mbn-orders-btn">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+            <span>Orders</span>
+        </button>
+        <button type="button" class="mbn-item" id="mbn-profile-btn">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+            <span>Profile</span>
+        </button>
+        <button type="button" class="mbn-item" id="mbn-cart-btn">
+            <span class="mbn-cart-wrap">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+                <span id="bottom-cart-count" class="mbn-badge" hidden>0</span>
+            </span>
+            <span>Cart</span>
+        </button>
+    </nav>
 
 <!-- Scripts -->
     <script type="module" src="js/script.js"></script>

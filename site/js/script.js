@@ -117,15 +117,39 @@ if (statusChip && statusText) {
   setInterval(updateStoreStatus, 60000);
 }
 
-// Header bag button opens checkout drawer if cart has items, else jumps to menu
+// Header & mobile bottom bag button opens checkout drawer if cart has items, else jumps to menu
+const openCartOrMenu = () => {
+  const checkoutBtn = document.querySelector('#checkout');
+  if (checkoutBtn && !checkoutBtn.hidden) {
+    checkoutBtn.click();
+  } else {
+    document.querySelector('#menu')?.scrollIntoView({ behavior: 'smooth' });
+  }
+};
 const navCartBtn = document.querySelector('#nav-cart-btn');
-if (navCartBtn) {
-  navCartBtn.addEventListener('click', () => {
-    const checkoutBtn = document.querySelector('#checkout');
-    if (checkoutBtn && !checkoutBtn.hidden) {
-      checkoutBtn.click();
+if (navCartBtn) navCartBtn.addEventListener('click', openCartOrMenu);
+const mbnCartBtn = document.querySelector('#mbn-cart-btn');
+if (mbnCartBtn) mbnCartBtn.addEventListener('click', openCartOrMenu);
+
+const mbnOrdersBtn = document.querySelector('#mbn-orders-btn');
+if (mbnOrdersBtn) {
+  mbnOrdersBtn.addEventListener('click', () => {
+    const history = document.querySelector('#order-history');
+    if (history && !history.hidden) {
+      history.open = true;
+      history.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else {
-      document.querySelector('#menu')?.scrollIntoView({ behavior: 'smooth' });
+      document.querySelector('#order-history-note')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  });
+}
+
+const mbnProfileBtn = document.querySelector('#mbn-profile-btn');
+if (mbnProfileBtn) {
+  mbnProfileBtn.addEventListener('click', () => {
+    const rewards = document.querySelector('#rewards');
+    if (rewards) {
+      rewards.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   });
 }

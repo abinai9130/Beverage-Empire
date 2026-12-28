@@ -238,11 +238,33 @@ function createApp({
     };
   }
 
+  const CUSTOMIZATION_OPTIONS = {
+    size: new Set(['Regular', 'Large']),
+    sweetness: new Set(['Regular', 'Less Sugar', 'Unsweetened']),
+    milk: new Set(['Whole', 'Oat', 'Almond', 'None']),
+    ice: new Set(['Regular', 'Less Ice', 'No Ice']),
+  };
+
+  function normalizeCustomization(raw) {
+    if (!raw || typeof raw !== 'object') return { value: null };
+    const clean = {};
+    for (const [field, allowed] of Object.entries(CUSTOMIZATION_OPTIONS)) {
+      if (raw[field] === undefined || raw[field] === null || raw[field] === '') continue;
+      const val = String(raw[field]).trim();
+      if (!allowed.has(val)) {
+        return { error: `Invalid ${field} option "${val}".` };
+      }
+      clean[field] = val;
+    }
+    return { value: Object.keys(clean).length ? clean : null };
+  }
+
   function parseOrderItems(rawItems) {
     if (!Array.isArray(rawItems) || rawItems.length === 0 || rawItems.length > 25) {
       return { error: 'Order must contain between 1 and 25 distinct items.' };
     }
     const quantityMap = new Map();
+    const customizationMap = new Map();
     for (const entry of rawItems) {
       const productId = typeof entry?.productId === 'string' ? entry.productId.trim() : '';
       const quantity = Number(entry?.quantity);
@@ -257,11 +279,16 @@ function createApp({
         return { error: `Maximum quantity of 99 exceeded for "${productId}".` };
       }
       quantityMap.set(productId, nextQty);
+      if (entry?.customization !== undefined) {
+        const custRes = normalizeCustomization(entry.customization);
+        if (custRes.error) return { error: custRes.error };
+        if (custRes.value) customizationMap.set(productId, custRes.value);
+      }
     }
-    return { quantityMap };
+    return { quantityMap, customizationMap };
   }
 
-  async function computePricingInTx(tx, { quantityMap, couponCode, redeemPoints, customerData }) {
+  async function computePricingInTx(tx, { quantityMap, customizationMap = new Map(), couponCode, redeemPoints, customerData }) {
     const productIds = [...quantityMap.keys()];
     const productRefs = productIds.map((id) => db.collection('products').doc(id));
     const productDocs = await tx.getAll(...productRefs);
@@ -297,8 +324,10 @@ function createApp({
         throw err;
       }
 
-      const unitPrice = Math.round(product.price);
-      const unitRegularPrice = Math.round(Math.max(product.regularPrice, unitPrice));
+      const cust = product.category !== 'Snacks' ? customizationMap.get(pid) || null : null;
+      const sizeSurcharge = cust?.size === 'Large' ? 50 : 0;
+      const unitPrice = Math.round(product.price) + sizeSurcharge;
+      const unitRegularPrice = Math.round(Math.max(product.regularPrice, product.price)) + sizeSurcharge;
       const lineSubtotal = unitPrice * qty;
       const lineRegular = unitRegularPrice * qty;
       const lineDiscount = lineRegular - lineSubtotal;
@@ -307,15 +336,18 @@ function createApp({
       subtotal += lineSubtotal;
       itemDiscount += lineDiscount;
 
-      pricedItems.push({
+      const pricedItem = {
         productId: pid,
         name: product.name,
+        category: product.category,
         quantity: qty,
         unitPrice,
         unitRegularPrice,
         subtotal: lineSubtotal,
         discount: lineDiscount,
-      });
+      };
+      if (cust) pricedItem.customization = cust;
+      pricedItems.push(pricedItem);
       stockUpdates.push({ ref: productRefs[i], nextStock: product.stock - qty });
     }
 
@@ -984,6 +1016,7 @@ function createApp({
         const customerDoc = await tx.get(customerRef);
         return computePricingInTx(tx, {
           quantityMap: parsed.quantityMap,
+          customizationMap: parsed.customizationMap,
           couponCode: req.body?.couponCode || '',
           redeemPoints: req.body?.redeemPoints || 0,
           customerData: customerDoc.exists ? customerDoc.data() : {},
@@ -1129,6 +1162,7 @@ function createApp({
 
         const pricing = await computePricingInTx(tx, {
           quantityMap: parsed.quantityMap,
+          customizationMap: parsed.customizationMap,
           couponCode: req.body?.couponCode || '',
           redeemPoints: req.body?.redeemPoints || 0,
           customerData,

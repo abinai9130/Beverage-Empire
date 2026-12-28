@@ -802,4 +802,31 @@ describe('Concurrent refund safety and live Razorpay verification', () => {
     });
     assert.equal(newlinePickup.status, 400);
   });
+
+  test('validates drink customization options and applies server-verified Large (+₹50) surcharge', async () => {
+    const badOpt = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_cust_bad1' },
+      body: JSON.stringify({
+        pickupName: 'Alice',
+        items: [{ productId: 'cappuccino', quantity: 1, customization: { size: 'Jumbo' } }],
+      }),
+    });
+    assert.equal(badOpt.status, 400);
+
+    const okRes = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token-a', 'Content-Type': 'application/json', 'Idempotency-Key': 'idem_cust_ok01' },
+      body: JSON.stringify({
+        pickupName: 'Alice',
+        paymentMethod: 'pickup',
+        items: [{ productId: 'cappuccino', quantity: 1, customization: { size: 'Large', milk: 'Oat', sweetness: 'Less Sugar', ice: 'No Ice' } }],
+      }),
+    });
+    assert.equal(okRes.status, 201);
+    const { order } = await okRes.json();
+    assert.equal(order.total, 550);
+    assert.equal(order.items[0].unitPrice, 550);
+    assert.deepEqual(order.items[0].customization, { size: 'Large', milk: 'Oat', sweetness: 'Less Sugar', ice: 'No Ice' });
+  });
 });

@@ -10,16 +10,47 @@ import { apiUrl, resolveSiteAsset } from './api.js';
   const money = (amount) => '₹' + Number(amount).toLocaleString('en-IN');
 
   let meta = [];
+  let currentProducts = [];
 
   function syncCategoryPills() {
     const active = category.value;
     for (const pill of pills) {
-      pill.classList.toggle('is-active', (pill.dataset.category || '') === active);
-      pill.setAttribute('aria-pressed', String((pill.dataset.category || '') === active));
+      const isMatch = (pill.dataset.category || '') === active;
+      pill.classList.toggle('is-active', isMatch);
+      pill.setAttribute('aria-pressed', String(isMatch));
     }
   }
 
+  function renderSkeletons(count = 4) {
+    if (!list) return;
+    const cards = Array.from({ length: count }, () => {
+      const card = document.createElement('div');
+      card.className = 'skeleton-card';
+      card.setAttribute('aria-hidden', 'true');
+      card.innerHTML =
+        '<div class="skeleton-block skeleton-img"></div>' +
+        '<div class="skeleton-body">' +
+        '<div class="skeleton-block skeleton-line w-40"></div>' +
+        '<div class="skeleton-block skeleton-line w-60"></div>' +
+        '<div class="skeleton-block skeleton-line w-90"></div>' +
+        '<div class="skeleton-block skeleton-btn"></div>' +
+        '</div>';
+      return card;
+    });
+    list.replaceChildren(...cards);
+  }
+
+  function flashButton(btn, originalText) {
+    btn.classList.add('is-added');
+    btn.textContent = '✓';
+    setTimeout(() => {
+      btn.classList.remove('is-added');
+      btn.textContent = originalText;
+    }, 900);
+  }
+
   function renderMenuItems(products) {
+    currentProducts = products;
     const cards = products.map((product, index) => {
       const card = document.createElement('div');
       card.className = 'menu-item flex';
@@ -90,6 +121,18 @@ import { apiUrl, resolveSiteAsset } from './api.js';
       desc.textContent = product.description;
 
       details.append(head, desc);
+
+      if (product.category !== 'Snacks' && product.stock > 0) {
+        const custBtn = document.createElement('button');
+        custBtn.type = 'button';
+        custBtn.className = 'card-customize-btn';
+        custBtn.textContent = 'Customize size, milk & sugar';
+        custBtn.onclick = () => {
+          window.dispatchEvent(new CustomEvent('beverage:customize', { detail: { product } }));
+        };
+        details.append(custBtn);
+      }
+
       card.append(imgWrap, details);
 
       return {
@@ -157,7 +200,10 @@ import { apiUrl, resolveSiteAsset } from './api.js';
       addBtn.disabled = Number(p.stock) === 0;
       addBtn.onclick = () => {
         const realBtn = document.querySelector(`.menu-item[data-product-id="${p.productId}"] .quantity button:last-child`);
-        if (realBtn && !realBtn.disabled) realBtn.click();
+        if (realBtn && !realBtn.disabled) {
+          realBtn.click();
+          flashButton(addBtn, '+');
+        }
       };
 
       row.append(price, addBtn);
@@ -168,6 +214,85 @@ import { apiUrl, resolveSiteAsset } from './api.js';
 
     grid.replaceChildren(...cards);
     section.hidden = false;
+  }
+
+  function renderRecommendations(orders) {
+    const strip = document.querySelector('#recommendations');
+    const grid = document.querySelector('#recommendations-grid');
+    if (!strip || !grid) return;
+
+    if (!Array.isArray(orders) || orders.length === 0 || currentProducts.length === 0) {
+      strip.hidden = true;
+      grid.replaceChildren();
+      return;
+    }
+
+    const orderedIds = new Set();
+    const categoryCounts = new Map();
+    for (const order of orders) {
+      for (const item of order.items || []) {
+        orderedIds.add(item.productId);
+        const prod = currentProducts.find((p) => p.productId === item.productId);
+        if (prod) {
+          categoryCounts.set(prod.category, (categoryCounts.get(prod.category) || 0) + Number(item.quantity || 1));
+        }
+      }
+    }
+
+    const topCategory = [...categoryCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    const candidates = currentProducts.filter((p) => p.stock > 0 && !orderedIds.has(p.productId));
+    candidates.sort((a, b) => {
+      const aMatch = a.category === topCategory ? 2 : a.category === 'Snacks' ? 1 : 0;
+      const bMatch = b.category === topCategory ? 2 : b.category === 'Snacks' ? 1 : 0;
+      return bMatch - aMatch || a.sortOrder - b.sortOrder;
+    });
+
+    const picks = candidates.slice(0, 3);
+    if (!picks.length) {
+      strip.hidden = true;
+      return;
+    }
+
+    const cards = picks.map((p) => {
+      const card = document.createElement('div');
+      card.className = 'rec-card';
+
+      const img = document.createElement('img');
+      img.src = resolveSiteAsset(p.image);
+      img.alt = p.name;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.className = 'rec-img';
+
+      const info = document.createElement('div');
+      info.className = 'rec-info';
+      const name = document.createElement('p');
+      name.className = 'rec-name';
+      name.textContent = p.name;
+      const price = document.createElement('p');
+      price.className = 'rec-price';
+      price.textContent = `${p.category} · ${money(p.price)}`;
+      info.append(name, price);
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'fav-add-btn';
+      addBtn.setAttribute('aria-label', `Add recommended ${p.name} to bag`);
+      addBtn.textContent = '+';
+      addBtn.onclick = () => {
+        const realBtn = document.querySelector(`.menu-item[data-product-id="${p.productId}"] .quantity button:last-child`);
+        if (realBtn && !realBtn.disabled) {
+          realBtn.click();
+          flashButton(addBtn, '+');
+        }
+      };
+
+      card.append(img, info, addBtn);
+      return card;
+    });
+
+    grid.replaceChildren(...cards);
+    strip.hidden = false;
   }
 
   function update() {
@@ -199,22 +324,27 @@ import { apiUrl, resolveSiteAsset } from './api.js';
 
   async function loadProducts() {
     results.textContent = 'Loading menu…';
+    if (!meta.length) renderSkeletons(4);
     try {
       const res = await fetch(apiUrl('/api/products'), { cache: 'no-store' });
       if (!res.ok) throw new Error('Menu service returned an error.');
       const payload = await res.json();
       if (!Array.isArray(payload.products) || payload.products.length === 0) {
+        list.replaceChildren();
         results.textContent = 'No menu items are currently available.';
         return;
       }
       renderMenuItems(payload.products);
     } catch (err) {
       console.error('Failed to load menu:', err);
+      list.replaceChildren();
       results.textContent = 'Unable to load the menu right now. Please refresh to try again.';
     }
   }
 
   window.addEventListener('beverage:refresh-menu', loadProducts);
+  window.addEventListener('beverage:orders-loaded', (event) => renderRecommendations(event.detail?.orders || []));
+  window.addEventListener('beverage:sign-out', () => renderRecommendations([]));
 
   for (const pill of pills) {
     pill.addEventListener('click', () => {
