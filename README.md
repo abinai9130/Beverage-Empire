@@ -22,6 +22,13 @@ npm test
 npm run test:e2e
 ```
 
+### What the tests cover
+
+- [Integration tests](tests/integration.test.js) check pricing, duplicate checkout requests and inventory rollback when an item sells out.
+- [Browser tests](tests/browser.e2e.js) follow a customer from adding a drink to cancelling a paid order. They check that stock returns to its original level and the staff dashboard shows the refund.
+
+A passing browser run verifies the simulated checkout flow. Verify Google sign-in and Razorpay Test Mode separately before deploying payment changes.
+
 ## Local development
 
 Use a dedicated Firebase development project and configure its web app and Google Cloud Application Default Credentials. Review [.env.example](.env.example) for local settings. Keep secrets out of Git and use sandbox payments during development.
