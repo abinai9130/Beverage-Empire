@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "check": "node --check server.js && node --check lib/commerce.js && node --check site/js/api.js && node --check site/js/firebase-client.js && node --check site/js/script.js && node --check site/js/menu.js && node --check site/js/cart.js && node --check site/js/admin.js && node --check valid.js",
-    "test": "node --test tests/integration.test.js",
+    "test": "node --test tests/commerce.test.js tests/integration.test.js",
     "test:e2e": "node tests/browser.e2e.js"
   },
   "engines": {
