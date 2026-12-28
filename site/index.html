@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<!-- Minimal Sticky Header -->
+<!-- Minimal Sticky Navigation -->
     <header class="header" id="site-header">
         <nav class="nav container flex" aria-label="Primary navigation">
             <a href="#home" class="logo-content flex">
@@ -25,14 +25,14 @@
                         <path d="M8 5c0-1 1-1.5 1-2.5M12 5c0-1 1-1.5 1-2.5"/>
                     </svg>
                 </span>
-                <span class="logo-text">Beverage Empire</span>
+                <span class="logo-text">BEVERAGE EMPIRE</span>
             </a>
 
             <div class="menu-content">
                 <ul class="menu-list flex">
                     <li><a href="#menu" class="nav-link">Menu</a></li>
-                    <li><a href="#about" class="nav-link">About</a></li>
-                    <li><a href="#review" class="nav-link">Reviews</a></li>
+                    <li><a href="#about" class="nav-link">Our Story</a></li>
+                    <li><a href="#rewards" class="nav-link">Rewards</a></li>
                     <li id="admin-nav-link" hidden><a href="admin.html" class="nav-link">Admin</a></li>
                 </ul>
 
@@ -60,7 +60,7 @@
     </header>
 
     <main>
-<!-- Editorial Hero with Featured Beverages -->
+<!-- Editorial Hero -->
         <section class="hero" id="home">
             <div class="hero-grid container">
                 <div class="hero-copy">
@@ -84,35 +84,20 @@
                         </div>
                     </details>
 
-                    <h1 class="hero-title">Crafted coffee, slow-steeped tea &amp; morning calm.</h1>
+                    <h1 class="hero-title">Your daily ritual, freshly brewed.</h1>
                     <p class="hero-description">
-                        Roasted in small batches, poured to order, and ready for pickup when you walk in. Explore espresso classics, cold brews, spiced chai, and flaky bakes.
+                        Roasted in small batches, poured to order, and ready for pickup when you walk in. Explore espresso classics, slow-steeped cold brews, spiced chai, and flaky bakes.
                     </p>
 
                     <div class="hero-cta flex">
-                        <a href="#menu" class="button">Explore menu</a>
-                        <a href="#about" class="button-ghost">Our story</a>
-                    </div>
-
-                    <div class="featured-strip" aria-label="Featured beverages">
-                        <a href="#menu" class="featured-item" data-focus-product="cappuccino">
-                            <span class="featured-name">Cappuccino</span>
-                            <span class="featured-meta">Silky microfoam · ₹500</span>
-                        </a>
-                        <a href="#menu" class="featured-item" data-focus-product="iced-caramel-latte">
-                            <span class="featured-name">Iced Caramel Latte</span>
-                            <span class="featured-meta">Double espresso · ₹290</span>
-                        </a>
-                        <a href="#menu" class="featured-item" data-focus-product="classic-cold-brew">
-                            <span class="featured-name">Classic Cold Brew</span>
-                            <span class="featured-meta">16-hr steep · ₹260</span>
-                        </a>
+                        <a href="#menu" class="button">Order Now <span aria-hidden="true">→</span></a>
+                        <a href="#about" class="button-ghost">Our Story</a>
                     </div>
                 </div>
 
                 <div class="hero-media">
                     <figure class="hero-figure">
-                        <img src="images/hero-editorial.jpg" alt="Cappuccino with rosetta latte art, iced caramel latte, and matcha bowl on warm cream travertine stone" class="hero-img">
+                        <img src="images/hero-editorial.jpg" alt="Iced caramel latte, rosetta cappuccino, and matcha bowl on warm cream travertine stone" class="hero-img">
                         <figcaption class="hero-caption">
                             <span class="hero-caption-label">Poured fresh daily</span>
                             <span class="hero-caption-detail">Pickup ready in Nagercoil</span>
@@ -122,7 +107,35 @@
             </div>
         </section>
 
-<!-- Responsive Product Grid Menu -->
+<!-- Quick Category Strip -->
+        <div class="category-strip-wrap" aria-label="Browse by category">
+            <div class="container category-pills" role="group" aria-label="Quick category filter">
+                <button type="button" class="category-pill" data-category="Coffee">Coffee</button>
+                <button type="button" class="category-pill" data-category="Tea">Tea</button>
+                <button type="button" class="category-pill" data-category="Cold Coffee">Cold Brews</button>
+                <button type="button" class="category-pill" data-category="Snacks">Snacks</button>
+                <button type="button" class="category-pill is-active" data-category="">All</button>
+            </div>
+        </div>
+
+<!-- Customer Favourites (populated live from /api/products) -->
+        <section class="section favourites" id="favourites" hidden>
+            <div class="container">
+                <div class="section-head-inline">
+                    <div>
+                        <p class="eyebrow">Signature Picks</p>
+                        <h2 class="section-title">Customer Favourites</h2>
+                    </div>
+                    <a href="#menu" class="about-link flex">
+                        <span>View full menu</span>
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                    </a>
+                </div>
+                <div id="favourites-grid" class="favourites-grid"></div>
+            </div>
+        </section>
+
+<!-- Full Responsive Product Grid Menu -->
         <section class="section menu" id="menu">
             <div class="menu-container container">
                 <div class="menu-header">
@@ -130,18 +143,10 @@
                         <p class="eyebrow">Our Menu</p>
                         <h2 class="section-title">Freshly made for pickup</h2>
                         <p class="section-description">
-                            Filter by category, search by note or ingredient, and add favorites to your bag — prices are verified at checkout.
+                            Search by note or ingredient, filter by category, and add favorites to your bag — prices are verified at checkout.
                         </p>
                     </div>
                     <p id="menu-results" class="menu-results" role="status"></p>
-                </div>
-
-                <div class="category-pills" role="group" aria-label="Quick category filter">
-                    <button type="button" class="category-pill is-active" data-category="">All</button>
-                    <button type="button" class="category-pill" data-category="Coffee">Coffee</button>
-                    <button type="button" class="category-pill" data-category="Cold Coffee">Cold Coffee</button>
-                    <button type="button" class="category-pill" data-category="Tea">Tea</button>
-                    <button type="button" class="category-pill" data-category="Snacks">Snacks</button>
                 </div>
 
                 <div class="drink-tools" role="search" aria-label="Menu search and filters">
@@ -178,7 +183,70 @@
             </div>
         </section>
 
-<!-- About Section -->
+<!-- Seasonal Collection -->
+        <section class="section seasonal" id="seasonal">
+            <div class="container">
+                <div class="section-head-inline">
+                    <div>
+                        <p class="eyebrow">Limited Notes</p>
+                        <h2 class="section-title">Seasonal Collection</h2>
+                    </div>
+                </div>
+                <div class="seasonal-grid">
+                    <article class="seasonal-card">
+                        <p class="seasonal-tag">Chilled Favourite</p>
+                        <h3 class="seasonal-title">16-Hour Classic Cold Brew</h3>
+                        <p class="seasonal-desc">Slow-steeped overnight in cold water for deep cocoa notes, low acidity, and a crisp finish over ice.</p>
+                        <a href="#menu" class="seasonal-link" data-focus-product="classic-cold-brew">Order for ₹260 →</a>
+                    </article>
+                    <article class="seasonal-card">
+                        <p class="seasonal-tag">Warm Spice</p>
+                        <h3 class="seasonal-title">House Masala Chai</h3>
+                        <p class="seasonal-desc">Full-bodied Assam black tea simmered gently with milk, crushed cardamom, fresh ginger, and cinnamon.</p>
+                        <a href="#menu" class="seasonal-link" data-focus-product="masala-chai">Order for ₹80 →</a>
+                    </article>
+                    <article class="seasonal-card">
+                        <p class="seasonal-tag">Morning Bake</p>
+                        <h3 class="seasonal-title">Golden Butter Croissant</h3>
+                        <p class="seasonal-desc">Flaky, laminated pastry baked fresh to pair with an espresso classic or afternoon cup of chai.</p>
+                        <a href="#menu" class="seasonal-link" data-focus-product="butter-croissant">Order for ₹160 →</a>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+<!-- Loyalty Rewards -->
+        <section class="section rewards" id="rewards">
+            <div class="container">
+                <div class="rewards-card">
+                    <div class="rewards-copy">
+                        <p class="eyebrow eyebrow-light">Loyalty Rewards</p>
+                        <h2 class="rewards-title">Every cup brings your next one closer.</h2>
+                        <p class="rewards-desc">Sign in with Google before checkout to earn rewards automatically on every pickup order — no punch cards needed.</p>
+                    </div>
+                    <div class="rewards-perks">
+                        <div class="perk-item">
+                            <span class="perk-value">1 pt / ₹10</span>
+                            <span class="perk-label">Earned on every verified order</span>
+                        </div>
+                        <div class="perk-item">
+                            <span class="perk-value">1 pt = ₹1</span>
+                            <span class="perk-label">Redeem directly inside checkout</span>
+                        </div>
+                        <div class="perk-item">
+                            <span class="perk-value">WELCOME10</span>
+                            <span class="perk-label">10% off up to ₹100 (min ₹100)</span>
+                        </div>
+                        <div class="perk-item">
+                            <span class="perk-value">COFFEE50</span>
+                            <span class="perk-label">₹50 off orders of ₹300 or more</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+<!-- Our Story -->
         <section class="section about" id="about">
             <div class="about-grid container">
                 <div class="about-media">
@@ -186,7 +254,7 @@
                 </div>
 
                 <div class="about-details">
-                    <p class="eyebrow">The Roastery</p>
+                    <p class="eyebrow">Our Story</p>
                     <h2 class="section-title">Classic craft, quiet pace.</h2>
                     <p class="about-description">
                         We pair medium-roast espresso and 16-hour cold brew with whole-leaf Assam teas and golden laminated pastries — designed for unhurried mornings or quick pickup orders in Nagercoil.
@@ -206,8 +274,8 @@
                             <span class="craft-note-sub">Spiced chai &amp; amber black tea</span>
                         </div>
                         <div class="craft-note">
-                            <span class="craft-note-title">Earn rewards</span>
-                            <span class="craft-note-sub">1 pt per ₹10 spent on pickup</span>
+                            <span class="craft-note-title">Ready for pickup</span>
+                            <span class="craft-note-sub">Order ahead &amp; skip the wait</span>
                         </div>
                     </div>
 
@@ -222,25 +290,11 @@
             </div>
         </section>
 
-<!-- Partner Marks -->
-        <section class="section brands" aria-label="Our partner roasters and suppliers">
-            <div class="container">
-                <p class="brands-label">Trusted coffee &amp; pantry partners</p>
-                <div class="brand-images">
-                    <div class="brand-image"><img src="images/brandImg1.png" alt="Partner brand 1" class="brand-img" loading="lazy" decoding="async"></div>
-                    <div class="brand-image"><img src="images/brandImg2.png" alt="Partner brand 2" class="brand-img" loading="lazy" decoding="async"></div>
-                    <div class="brand-image"><img src="images/brandImg3.png" alt="Partner brand 3" class="brand-img" loading="lazy" decoding="async"></div>
-                    <div class="brand-image"><img src="images/brandImg4.png" alt="Partner brand 4" class="brand-img" loading="lazy" decoding="async"></div>
-                    <div class="brand-image"><img src="images/brandImg5.png" alt="Partner brand 5" class="brand-img" loading="lazy" decoding="async"></div>
-                </div>
-            </div>
-        </section>
-
-<!-- Verified Customer Reviews Grid -->
+<!-- Customer Reviews Grid -->
         <section class="section review" id="review">
             <div class="container">
                 <div class="review-header">
-                    <p class="eyebrow">Guest Reviews</p>
+                    <p class="eyebrow">Customer Reviews</p>
                     <h2 class="section-title">Loved by our regulars</h2>
                     <p class="section-description">Feedback from guests who visit Beverage Empire for morning coffee, study afternoons, and quick pickups.</p>
                 </div>
@@ -312,7 +366,7 @@
         </section>
     </main>
 
-<!-- Footer -->
+<!-- Minimal Footer -->
     <footer class="footer">
         <div class="container footer-grid">
             <div class="footer-brand">
@@ -323,7 +377,7 @@
                             <path d="M16 10h2a2.5 2.5 0 0 1 0 5h-2"/>
                         </svg>
                     </span>
-                    <span class="logo-text">Beverage Empire</span>
+                    <span class="logo-text">BEVERAGE EMPIRE</span>
                 </a>
                 <p class="footer-desc">Small-batch coffee, whole-leaf teas, and fresh bakes prepared to order in Nagercoil, Tamil Nadu, India.</p>
                 <p class="footer-loc"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg> Nagercoil, Tamil Nadu, India</p>
@@ -331,20 +385,19 @@
 
             <div class="footer-linkContent">
                 <div class="footer-links">
-                    <h4 class="footerLinks-title">Menu</h4>
+                    <h4 class="footerLinks-title">Explore</h4>
                     <ul class="footer-list">
-                        <li><a href="#menu" class="footer-link">Coffee</a></li>
-                        <li><a href="#menu" class="footer-link">Cold Coffee</a></li>
-                        <li><a href="#menu" class="footer-link">Tea</a></li>
-                        <li><a href="#menu" class="footer-link">Snacks</a></li>
+                        <li><a href="#favourites" class="footer-link">Favourites</a></li>
+                        <li><a href="#menu" class="footer-link">Full Menu</a></li>
+                        <li><a href="#seasonal" class="footer-link">Seasonal</a></li>
                     </ul>
                 </div>
                 <div class="footer-links">
                     <h4 class="footerLinks-title">Cafe</h4>
                     <ul class="footer-list">
-                        <li><a href="#about" class="footer-link">About Us</a></li>
-                        <li><a href="#review" class="footer-link">Guest Reviews</a></li>
-                        <li><a href="#newsletter-form" class="footer-link">Newsletter</a></li>
+                        <li><a href="#about" class="footer-link">Our Story</a></li>
+                        <li><a href="#rewards" class="footer-link">Rewards</a></li>
+                        <li><a href="#review" class="footer-link">Reviews</a></li>
                     </ul>
                 </div>
                 <div class="footer-links">

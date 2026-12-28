@@ -1913,3 +1913,268 @@ button {
     flex: 1 1 auto;
   }
 }
+
+/* ===== Wireframe Additions: Category Strip, Customer Favourites, Seasonal & Rewards ===== */
+.logo-text {
+  letter-spacing: 0.04em;
+  font-size: 1.75rem;
+}
+
+.category-strip-wrap {
+  background: var(--latte-soft);
+  border-block: 1px solid var(--line);
+  padding-block: 1.4rem;
+}
+
+.category-strip-wrap .category-pills {
+  margin-bottom: 0;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.section-head-inline {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 2rem;
+  flex-wrap: wrap;
+  margin-bottom: 2.8rem;
+}
+
+.favourites {
+  background: var(--ivory);
+  padding-block: 5.6rem;
+}
+
+.favourites[hidden] {
+  display: none;
+}
+
+.favourites-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.4rem;
+}
+
+.fav-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--latte);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease), border-color 0.25s var(--ease);
+}
+
+.fav-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-soft);
+  border-color: var(--caramel);
+}
+
+.fav-img-wrap {
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--latte-soft);
+}
+
+.fav-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s var(--ease);
+}
+
+.fav-card:hover .fav-img {
+  transform: scale(1.04);
+}
+
+.fav-body {
+  padding: 1.6rem 1.8rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.fav-name {
+  font-family: var(--display-font);
+  font-size: 1.9rem;
+  font-weight: 500;
+  color: var(--espresso);
+}
+
+.fav-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.fav-price {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--espresso);
+}
+
+.fav-add-btn {
+  width: 3.8rem;
+  height: 3.8rem;
+  border-radius: 50%;
+  border: 1px solid var(--caramel);
+  background: var(--caramel);
+  color: var(--espresso);
+  font-size: 2.1rem;
+  font-weight: 600;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.fav-add-btn:hover:not(:disabled) {
+  background: var(--espresso);
+  border-color: var(--espresso);
+  color: var(--ivory);
+}
+
+.fav-add-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Seasonal Collection */
+.seasonal {
+  background: var(--ivory);
+  border-top: 1px solid var(--line);
+}
+
+.seasonal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.2rem;
+}
+
+.seasonal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 2.4rem;
+  background: var(--latte);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.seasonal-tag {
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--matcha);
+}
+
+.seasonal-title {
+  font-family: var(--display-font);
+  font-size: 2rem;
+  font-weight: 500;
+  color: var(--espresso);
+}
+
+.seasonal-desc {
+  font-size: var(--small-font);
+  color: var(--charcoal);
+  flex: 1;
+}
+
+.seasonal-link {
+  margin-top: 0.6rem;
+  font-size: var(--small-font);
+  font-weight: 700;
+  color: var(--espresso);
+}
+
+.seasonal-link:hover {
+  color: var(--caramel-dark);
+  text-decoration: underline;
+}
+
+/* Loyalty Rewards */
+.rewards {
+  background: var(--ivory);
+  padding-block: 3.2rem 6.4rem;
+}
+
+.rewards-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 3.6rem;
+  align-items: center;
+  padding: 4.4rem;
+  border-radius: var(--radius-lg);
+  background: var(--espresso);
+  color: var(--ivory);
+}
+
+.rewards-title {
+  font-family: var(--display-font);
+  font-size: var(--h2-font);
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--ivory);
+  margin-bottom: 1.2rem;
+}
+
+.rewards-desc {
+  font-size: var(--normal-font);
+  color: var(--latte);
+  max-width: 44ch;
+}
+
+.rewards-perks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.4rem;
+}
+
+.perk-item {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1.6rem;
+  border-radius: var(--radius-md);
+  background: rgba(250, 247, 242, 0.08);
+  border: 1px solid rgba(232, 213, 192, 0.16);
+}
+
+.perk-value {
+  font-family: var(--display-font);
+  font-size: 2rem;
+  font-weight: 500;
+  color: var(--caramel);
+}
+
+.perk-label {
+  font-size: var(--smaller-font);
+  color: var(--latte);
+}
+
+@media screen and (max-width: 960px) {
+  .favourites-grid,
+  .seasonal-grid,
+  .rewards-card {
+    grid-template-columns: 1fr;
+  }
+
+  .rewards-card {
+    padding: 3rem 2.2rem;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .logo-text {
+    font-size: 1.42rem;
+  }
+
+  .rewards-perks {
+    grid-template-columns: 1fr;
+  }
+}
+

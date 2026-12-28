@@ -130,8 +130,8 @@ if (navCartBtn) {
   });
 }
 
-// Featured hero drinks jump smoothly to their card in the menu
-document.querySelectorAll('.featured-item[data-focus-product]').forEach((link) => {
+// Product jump links (Seasonal Collection, etc.) scroll smoothly to their menu card
+document.querySelectorAll('[data-focus-product]').forEach((link) => {
   link.addEventListener('click', (event) => {
     const id = link.dataset.focusProduct;
     const card = document.querySelector(`.menu-item[data-product-id="${id}"]`);

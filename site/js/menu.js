@@ -108,6 +108,66 @@ import { apiUrl, resolveSiteAsset } from './api.js';
 
     window.__BEVERAGE_MENU__ = { products };
     window.dispatchEvent(new CustomEvent('beverage:menu-ready', { detail: { products } }));
+    renderFavourites(products);
+  }
+
+  function renderFavourites(products) {
+    const section = document.querySelector('#favourites');
+    const grid = document.querySelector('#favourites-grid');
+    if (!section || !grid) return;
+
+    const favIds = ['iced-caramel-latte', 'cappuccino', 'classic-cold-brew'];
+    const picks = favIds.map((id) => products.find((p) => p.productId === id)).filter(Boolean);
+    if (!picks.length) {
+      section.hidden = true;
+      return;
+    }
+
+    const cards = picks.map((p) => {
+      const card = document.createElement('article');
+      card.className = 'fav-card';
+
+      const imgWrap = document.createElement('div');
+      imgWrap.className = 'fav-img-wrap';
+      const img = document.createElement('img');
+      img.src = resolveSiteAsset(p.image);
+      img.alt = p.name;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.className = 'fav-img';
+      imgWrap.append(img);
+
+      const body = document.createElement('div');
+      body.className = 'fav-body';
+      const name = document.createElement('h3');
+      name.className = 'fav-name';
+      name.textContent = p.name;
+
+      const row = document.createElement('div');
+      row.className = 'fav-row';
+      const price = document.createElement('span');
+      price.className = 'fav-price';
+      price.textContent = money(p.price);
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'fav-add-btn';
+      addBtn.setAttribute('aria-label', `Add ${p.name} to bag`);
+      addBtn.textContent = '+';
+      addBtn.disabled = Number(p.stock) === 0;
+      addBtn.onclick = () => {
+        const realBtn = document.querySelector(`.menu-item[data-product-id="${p.productId}"] .quantity button:last-child`);
+        if (realBtn && !realBtn.disabled) realBtn.click();
+      };
+
+      row.append(price, addBtn);
+      body.append(name, row);
+      card.append(imgWrap, body);
+      return card;
+    });
+
+    grid.replaceChildren(...cards);
+    section.hidden = false;
   }
 
   function update() {
@@ -160,6 +220,7 @@ import { apiUrl, resolveSiteAsset } from './api.js';
     pill.addEventListener('click', () => {
       category.value = pill.dataset.category || '';
       update();
+      document.querySelector('#menu')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
 
