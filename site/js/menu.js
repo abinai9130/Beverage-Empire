@@ -6,9 +6,18 @@ import { apiUrl, resolveSiteAsset } from './api.js';
   const sortSelect = document.querySelector('#drink-sort');
   const list = document.querySelector('#menu-list');
   const results = document.querySelector('#menu-results');
+  const pills = Array.from(document.querySelectorAll('.category-pill'));
   const money = (amount) => '₹' + Number(amount).toLocaleString('en-IN');
 
   let meta = [];
+
+  function syncCategoryPills() {
+    const active = category.value;
+    for (const pill of pills) {
+      pill.classList.toggle('is-active', (pill.dataset.category || '') === active);
+      pill.setAttribute('aria-pressed', String((pill.dataset.category || '') === active));
+    }
+  }
 
   function renderMenuItems(products) {
     const cards = products.map((product, index) => {
@@ -18,19 +27,15 @@ import { apiUrl, resolveSiteAsset } from './api.js';
       card.dataset.productId = product.productId;
       if (product.stock === 0) card.classList.add('is-out-of-stock');
 
+      const imgWrap = document.createElement('div');
+      imgWrap.className = 'menu-img-wrap';
+
       const img = document.createElement('img');
       img.loading = 'lazy';
       img.decoding = 'async';
       img.src = resolveSiteAsset(product.image);
       img.alt = product.name;
       img.className = 'menu-img';
-
-      const details = document.createElement('div');
-      details.className = 'menuItem-details';
-
-      const title = document.createElement('h4');
-      title.className = 'menuItem-topic';
-      title.textContent = product.name;
 
       const stockBadge = document.createElement('span');
       stockBadge.className = 'stock-badge';
@@ -44,14 +49,26 @@ import { apiUrl, resolveSiteAsset } from './api.js';
         stockBadge.textContent = 'In stock';
       }
 
-      const desc = document.createElement('p');
-      desc.className = 'menuItem-des';
-      desc.textContent = product.description;
+      imgWrap.append(img, stockBadge);
 
-      details.append(title, stockBadge, desc);
+      const details = document.createElement('div');
+      details.className = 'menuItem-details';
+
+      const head = document.createElement('div');
+      head.className = 'menu-card-head';
+
+      const titleGroup = document.createElement('div');
+      const catTag = document.createElement('span');
+      catTag.className = 'menu-category-tag';
+      catTag.textContent = product.category;
+
+      const title = document.createElement('h4');
+      title.className = 'menuItem-topic';
+      title.textContent = product.name;
+      titleGroup.append(catTag, title);
 
       const priceBox = document.createElement('div');
-      priceBox.className = 'menuItem-price flex';
+      priceBox.className = 'menuItem-price';
 
       const discount = document.createElement('span');
       discount.className = 'discount-price';
@@ -66,7 +83,14 @@ import { apiUrl, resolveSiteAsset } from './api.js';
         priceBox.append(regular);
       }
 
-      card.append(img, details, priceBox);
+      head.append(titleGroup, priceBox);
+
+      const desc = document.createElement('p');
+      desc.className = 'menuItem-des';
+      desc.textContent = product.description;
+
+      details.append(head, desc);
+      card.append(imgWrap, details);
 
       return {
         item: card,
@@ -87,6 +111,7 @@ import { apiUrl, resolveSiteAsset } from './api.js';
   }
 
   function update() {
+    syncCategoryPills();
     if (!meta.length) return;
     const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     const sortBy = sortSelect ? sortSelect.value : 'featured';
@@ -130,6 +155,13 @@ import { apiUrl, resolveSiteAsset } from './api.js';
   }
 
   window.addEventListener('beverage:refresh-menu', loadProducts);
+
+  for (const pill of pills) {
+    pill.addEventListener('click', () => {
+      category.value = pill.dataset.category || '';
+      update();
+    });
+  }
 
   search.addEventListener('input', update);
   category.addEventListener('change', update);

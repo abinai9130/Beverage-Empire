@@ -6,23 +6,7 @@ import {
   signOutUser,
 } from './firebase-client.js';
 
-// Swiper js — initialize hero and review carousels independently so controls don't clash
-document.querySelectorAll('.mySwiper').forEach((el) => {
-  new Swiper(el, {
-    slidesPerView: 1,
-    loop: true,
-    pagination: {
-      el: el.querySelector('.swiper-pagination'),
-      clickable: true,
-    },
-    navigation: {
-      nextEl: el.querySelector('.swiper-button-next'),
-      prevEl: el.querySelector('.swiper-button-prev'),
-    },
-  });
-});
-
-// Nav open close
+// Nav open / close
 const body = document.querySelector('body');
 const header = document.querySelector('header');
 const scrollUpBtn = document.querySelector('.scrollUp-btn');
@@ -48,29 +32,21 @@ if (navMenu && navCloseBtn) {
   navCloseBtn.addEventListener('click', closeNav);
 }
 
-// Attach mobile nav close listener once per link (not on every scroll event)
 document.querySelectorAll('.menu-content .nav-link').forEach((link) => {
   link.addEventListener('click', closeNav);
 });
 
-// Header background, scroll-up button, and active nav indicator
+// Sticky header hairline, scroll-up button, and active nav indicator
 const updateOnScroll = () => {
   const scrollY = window.pageYOffset;
-
-  if (header) {
-    header.classList.toggle('header-active', scrollY > 5);
-  }
-
-  if (scrollUpBtn) {
-    scrollUpBtn.classList.toggle('scrollUpBtn-active', scrollY > 250);
-  }
+  if (header) header.classList.toggle('header-active', scrollY > 8);
+  if (scrollUpBtn) scrollUpBtn.classList.toggle('scrollUpBtn-active', scrollY > 300);
 
   sections.forEach((section) => {
     const sectionHeight = section.offsetHeight;
-    const sectionTop = section.offsetTop - 120;
+    const sectionTop = section.offsetTop - 140;
     const navId = document.querySelector(`.menu-content a[href='#${section.id}']`);
     if (!navId) return;
-
     navId.classList.toggle(
       'active-navlink',
       scrollY > sectionTop && scrollY <= sectionTop + sectionHeight
@@ -80,6 +56,92 @@ const updateOnScroll = () => {
 
 window.addEventListener('scroll', updateOnScroll, { passive: true });
 updateOnScroll();
+
+// Compact live store availability indicator (IST — Nagercoil, Tamil Nadu)
+const statusChip = document.querySelector('#store-status');
+const statusText = document.querySelector('#store-status-text');
+if (statusChip && statusText) {
+  const schedule = {
+    Sun: null,
+    Mon: { open: 7 * 60, close: 15 * 60, closeLabel: '3:00 PM' },
+    Tue: { open: 7 * 60, close: 15 * 60, closeLabel: '3:00 PM' },
+    Wed: { open: 7 * 60, close: 15 * 60, closeLabel: '3:00 PM' },
+    Thu: { open: 7 * 60, close: 15 * 60, closeLabel: '3:00 PM' },
+    Fri: { open: 7 * 60, close: 15 * 60, closeLabel: '3:00 PM' },
+    Sat: { open: 9 * 60, close: 14 * 60, closeLabel: '2:00 PM' },
+  };
+  const order = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const updateStoreStatus = () => {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Kolkata',
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).formatToParts(new Date());
+      const day = parts.find((p) => p.type === 'weekday')?.value || 'Mon';
+      const hour = Number(parts.find((p) => p.type === 'hour')?.value || 0) % 24;
+      const minute = Number(parts.find((p) => p.type === 'minute')?.value || 0);
+      const mins = hour * 60 + minute;
+      const today = schedule[day];
+
+      if (today && mins >= today.open && mins < today.close) {
+        statusChip.classList.add('is-open');
+        statusChip.classList.remove('is-closed');
+        statusText.textContent = `Open now · Closes ${today.closeLabel}`;
+        return;
+      }
+
+      statusChip.classList.remove('is-open');
+      statusChip.classList.add('is-closed');
+      if (today && mins < today.open) {
+        const openLabel = day === 'Sat' ? '9:00 AM' : '7:00 AM';
+        statusText.textContent = `Closed · Opens today ${openLabel}`;
+        return;
+      }
+      const idx = order.indexOf(day);
+      for (let step = 1; step <= 7; step++) {
+        const nextDay = order[(idx + step) % 7];
+        if (schedule[nextDay]) {
+          const openLabel = nextDay === 'Sat' ? '9:00 AM' : '7:00 AM';
+          statusText.textContent = `Closed · Opens ${nextDay} ${openLabel}`;
+          return;
+        }
+      }
+    } catch {
+      statusText.textContent = 'Mon–Fri 7 AM – 3 PM IST';
+    }
+  };
+  updateStoreStatus();
+  setInterval(updateStoreStatus, 60000);
+}
+
+// Header bag button opens checkout drawer if cart has items, else jumps to menu
+const navCartBtn = document.querySelector('#nav-cart-btn');
+if (navCartBtn) {
+  navCartBtn.addEventListener('click', () => {
+    const checkoutBtn = document.querySelector('#checkout');
+    if (checkoutBtn && !checkoutBtn.hidden) {
+      checkoutBtn.click();
+    } else {
+      document.querySelector('#menu')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  });
+}
+
+// Featured hero drinks jump smoothly to their card in the menu
+document.querySelectorAll('.featured-item[data-focus-product]').forEach((link) => {
+  link.addEventListener('click', (event) => {
+    const id = link.dataset.focusProduct;
+    const card = document.querySelector(`.menu-item[data-product-id="${id}"]`);
+    if (card) {
+      event.preventDefault();
+      document.querySelector('#reset-menu')?.click();
+      setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }), 40);
+    }
+  });
+});
 
 // Header auth controls (Google Sign-In / Sign out)
 const authBtn = document.querySelector('#auth-action-btn');
@@ -193,23 +255,4 @@ if (newsletterForm && newsletterStatus) {
       if (submitBtn) submitBtn.disabled = false;
     }
   });
-}
-
-// Scroll Reveal Animation (snappy and respects reduced-motion preferences)
-const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-if (!prefersReducedMotion && typeof ScrollReveal !== 'undefined') {
-  const sr = ScrollReveal({
-    origin: 'top',
-    distance: '24px',
-    duration: 500,
-    delay: 50,
-  });
-
-  sr.reveal(
-    `.section-title, .section-subtitle, .section-description, .brand-image, .testimonial, .newsletter .logo-content, .newsletter-inputBox`,
-    { interval: 60 }
-  );
-
-  sr.reveal(`.about-imageContent, .menu-items`, { origin: 'left' });
-  sr.reveal(`.about-details, .time-table`, { origin: 'right' });
 }

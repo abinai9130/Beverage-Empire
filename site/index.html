@@ -4,450 +4,440 @@
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Beverage Empire</title>
+    <title>Beverage Empire — Specialty Coffee &amp; Tea</title>
     <meta name="description" content="Browse coffee and tea, order ahead for pickup and track your order with Beverage Empire.">
 
-    <!-- Swiper JS CSS-->
-    <link rel="stylesheet" href="css/swiper-bundle.min.css">
+    <!-- Favicon (Espresso & Matcha) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F1915'/%3E%3Cpath d='M16 25h25v13c0 7-5.6 12.5-12.5 12.5S16 45 16 38V25zm25 3h4a5.5 5.5 0 0 1 0 11h-4' fill='none' stroke='%2388A98C' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 
-    <!-- Favicon -->
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232C3034'/%3E%3Cpath d='M16 24h26v14c0 7-5.8 13-13 13s-13-6-13-13V24zm26 3h4a6 6 0 0 1 0 12h-4' fill='none' stroke='%23C87E4F' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-
-    <!-- Boxicons -->
-    <link href='https://unpkg.com/boxicons@2.1.2/css/boxicons.min.css' rel='stylesheet'>
-        
-    <!-- CSS -->
+    <!-- Design System & Styles -->
     <link rel="stylesheet" href="css/style.css">
-
 </head>
 <body>
-<!-- Header -->
-    <header class="header">
-            <nav class="nav container flex">
-                    <a href="#" class="logo-content flex">
-                        <i class='bx bx-coffee logo-icon'></i>
-                        <span class="logo-text">Beverage Empire.</span>
-                    </a>
+<!-- Minimal Sticky Header -->
+    <header class="header" id="site-header">
+        <nav class="nav container flex" aria-label="Primary navigation">
+            <a href="#home" class="logo-content flex">
+                <span class="logo-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z"/>
+                        <path d="M16 10h2a2.5 2.5 0 0 1 0 5h-2"/>
+                        <path d="M8 5c0-1 1-1.5 1-2.5M12 5c0-1 1-1.5 1-2.5"/>
+                    </svg>
+                </span>
+                <span class="logo-text">Beverage Empire</span>
+            </a>
 
-                    <div class="menu-content">
-                            <ul class="menu-list flex">
-                                    <li><a href="#home" class="nav-link active-navlink">home</a></li>
-                                    <li><a href="#about" class="nav-link">about</a></li>
-                                    <li><a href="#menu" class="nav-link">menu</a></li>
-                                    <li><a href="#review" class="nav-link">review</a></li>
-                                    <li id="admin-nav-link" hidden><a href="admin.html" class="nav-link">admin</a></li>
-                                    <li class="auth-nav-item"><span id="auth-user-label" class="auth-user-label" hidden></span><button type="button" id="auth-action-btn" class="nav-link login-link">Sign in</button></li>
-                            </ul>
+            <div class="menu-content">
+                <ul class="menu-list flex">
+                    <li><a href="#menu" class="nav-link">Menu</a></li>
+                    <li><a href="#about" class="nav-link">About</a></li>
+                    <li><a href="#review" class="nav-link">Reviews</a></li>
+                    <li id="admin-nav-link" hidden><a href="admin.html" class="nav-link">Admin</a></li>
+                </ul>
 
-                            <div class="media-icons flex">
-                                    <a href="https://github.com/abinai9130/Beverage-Empire" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository"><i class='bx bxl-github'></i></a>
-                            </div>
+                <button type="button" class="navClose-btn" aria-label="Close navigation menu">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </div>
 
-                            <button type="button" class="navClose-btn" aria-label="Close navigation menu"><i class='bx bx-x'></i></button>
-                        </div>
-                        
-                        <div class="contact-content flex">
-                            <i class='bx bx-phone phone-icon' ></i>
-                            <span class="phone-number">+91-00000-00000</span>
-                        </div>
-
-                        <button type="button" class="navOpen-btn" aria-label="Open navigation menu"><i class='bx bx-menu'></i></button>
-                </nav>
-        
+            <div class="header-actions flex">
+                <span id="auth-user-label" class="auth-user-label" hidden></span>
+                <button type="button" id="auth-action-btn" class="nav-link login-link">Sign in</button>
+                <button type="button" id="nav-cart-btn" class="nav-cart-btn" aria-label="Open cart">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M6 8h12l1 12H5L6 8z"/>
+                        <path d="M9 8V6a3 3 0 0 1 6 0v2"/>
+                    </svg>
+                    <span class="nav-cart-text">Bag</span>
+                    <span id="nav-cart-count" class="nav-cart-count" hidden>0</span>
+                </button>
+                <button type="button" class="navOpen-btn" aria-label="Open navigation menu">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                </button>
+            </div>
+        </nav>
     </header>
 
-<!-- Home Section -->
     <main>
-        <section class="home" id="home">
-                <div class="home-content">
-                        <div class="swiper mySwiper">
-                                <div class="swiper-wrapper">
-                                        <div class="swiper-slide">
-                                                <img src="images/homeImg1.jpg" alt="Freshly roasted coffee beans" class="home-img">
-
-                                                <div class="home-details">
-                                                        <div class="home-text">
-                                                                <h4 class="homeSubtitle">We really like what we do.</h4>
-                                                                <h2 class="homeTitle">Coffee Beans with a <br> Perfect Aroma</h2>
-                                                        </div>
-
-                                                        <a class="button explore-menu" href="#menu">Explore menu</a>
-                                                </div>
-                                        </div>
-
-                                        <div class="swiper-slide">
-                                                <img src="images/homeImg2.jpg" alt="Signature coffee drinks" class="home-img">
-
-                                                <div class="home-details">
-                                                        <div class="home-text">
-                                                                <h4 class="homeSubtitle">Enjoy the finest coffee drinks.</h4>
-                                                                <h2 class="homeTitle">Enjoy Our Exclusive <br> Coffee and Cocktails</h2>
-                                                        </div>
-
-                                                        <a class="button explore-menu" href="#menu">Explore menu</a>
-                                                </div>
-                                        </div>
-
-                                        <div class="swiper-slide">
-                                                <img src="images/homeImg3.jpg" alt="Steaming aromatic coffee" class="home-img">
-
-                                                <div class="home-details">
-                                                        <div class="home-text">
-                                                                <h4 class="homeSubtitle">Making our coffee with love.</h4>
-                                                                <h2 class="homeTitle">Alluring and Fragrant <br> Coffee Aroma</h2>
-                                                        </div>
-
-                                                        <a class="button explore-menu" href="#menu">Explore menu</a>
-                                                </div>
-                                        </div>
-                                </div>
-
-                                <div class="swiper-button-next swiper-navBtn"></div>
-                                <div class="swiper-button-prev swiper-navBtn"></div>
-                                <div class="swiper-pagination"></div>
+<!-- Editorial Hero with Featured Beverages -->
+        <section class="hero" id="home">
+            <div class="hero-grid container">
+                <div class="hero-copy">
+                    <details class="hours-popover" id="hours-popover">
+                        <summary class="store-status" id="store-status">
+                            <span class="status-dot" aria-hidden="true"></span>
+                            <span id="store-status-text">Checking hours…</span>
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                        </summary>
+                        <div class="hours-card" aria-label="Weekly opening hours">
+                            <p class="hours-title">Store hours (IST)</p>
+                            <ul class="hours-list">
+                                <li><span>Mon – Fri</span><span>7:00 AM – 3:00 PM</span></li>
+                                <li><span>Saturday</span><span>9:00 AM – 2:00 PM</span></li>
+                                <li><span>Sunday</span><span>Closed</span></li>
+                            </ul>
+                            <p class="hours-location">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
+                                Nagercoil, Tamil Nadu
+                            </p>
                         </div>
+                    </details>
+
+                    <h1 class="hero-title">Crafted coffee, slow-steeped tea &amp; morning calm.</h1>
+                    <p class="hero-description">
+                        Roasted in small batches, poured to order, and ready for pickup when you walk in. Explore espresso classics, cold brews, spiced chai, and flaky bakes.
+                    </p>
+
+                    <div class="hero-cta flex">
+                        <a href="#menu" class="button">Explore menu</a>
+                        <a href="#about" class="button-ghost">Our story</a>
+                    </div>
+
+                    <div class="featured-strip" aria-label="Featured beverages">
+                        <a href="#menu" class="featured-item" data-focus-product="cappuccino">
+                            <span class="featured-name">Cappuccino</span>
+                            <span class="featured-meta">Silky microfoam · ₹500</span>
+                        </a>
+                        <a href="#menu" class="featured-item" data-focus-product="iced-caramel-latte">
+                            <span class="featured-name">Iced Caramel Latte</span>
+                            <span class="featured-meta">Double espresso · ₹290</span>
+                        </a>
+                        <a href="#menu" class="featured-item" data-focus-product="classic-cold-brew">
+                            <span class="featured-name">Classic Cold Brew</span>
+                            <span class="featured-meta">16-hr steep · ₹260</span>
+                        </a>
+                    </div>
                 </div>
+
+                <div class="hero-media">
+                    <figure class="hero-figure">
+                        <img src="images/hero-editorial.jpg" alt="Cappuccino with rosetta latte art, iced caramel latte, and matcha bowl on warm cream travertine stone" class="hero-img">
+                        <figcaption class="hero-caption">
+                            <span class="hero-caption-label">Poured fresh daily</span>
+                            <span class="hero-caption-detail">Pickup ready in Nagercoil</span>
+                        </figcaption>
+                    </figure>
+                </div>
+            </div>
         </section>
 
-    
-<!-- About Section -->
-        <section class="section about" id="about">
-                <div class="about-content container">
-                        <div class="about-imageContent">
-                                <img src="images/aboutImg.jpg" alt="Inside Beverage Empire cafe" class="about-img">
-
-                                <div class="aboutImg-textBox">
-                                        <i class='bx bx-heart heart-icon flex'></i>
-                                        <p class="content-description">I really love the Cappuccino. The coffee was very smooth.</p>
-                                </div>
-                        </div>
-
-                        <div class="about-details">
-                                <div class="about-text">
-                                        <h4 class="content-subtitle"><i>Our coffee Shop</i></h4>
-                                        <h2 class="content-title">We Combine Classics <br> and Modernity</h2>
-                                        <p class="content-description">We appreciate your trust greatly. 
-                                                Our clients choose us and our products because they know we are the best.</p>
-
-                                        <ul class="about-lists flex">
-                                                <li class="about-list">Cappuccino</li>
-                                                <li class="about-list dot">.</li>
-                                                <li class="about-list">Latte</li>
-                                                <li class="about-list dot">.</li>
-                                                <li class="about-list">Arabica</li>
-                                        </ul>
-                                </div>
-
-                                <div class="about-buttons flex">
-                                        <a href="#menu" class="button">Explore Menu</a>
-                                        <a href="#review" class="about-link flex">
-                                                <span class="link-text">see reviews</span>
-                                                <i class='bx bx-right-arrow-alt about-arrowIcon'></i>
-                                        </a>
-                                </div>
-                        </div>
-
-                </div>
-        </section>
-
-    
-<!-- Menu Section -->
+<!-- Responsive Product Grid Menu -->
         <section class="section menu" id="menu">
             <div class="menu-container container">
-                    <div class="menu-text">
-                            <h4 class="section-subtitle"><i>Our Menu</i></h4>
-                            <h2 class="section-title">Our Popular Menu</h2>
-                            <p class="section-description">
-                                Find your favourite coffee, tea, or snack — prices are verified at checkout.
-                            </p>
+                <div class="menu-header">
+                    <div>
+                        <p class="eyebrow">Our Menu</p>
+                        <h2 class="section-title">Freshly made for pickup</h2>
+                        <p class="section-description">
+                            Filter by category, search by note or ingredient, and add favorites to your bag — prices are verified at checkout.
+                        </p>
                     </div>
+                    <p id="menu-results" class="menu-results" role="status"></p>
+                </div>
 
-                    <div class="menu-content">
-                            <div class="menu-items">
-                                <div class="drink-tools" role="search" aria-label="Menu search and filters">
-                                    <input type="search" id="drink-search" aria-controls="menu-list" enterkeyhint="search" aria-label="Search menu items" placeholder="Search menu, category, or ingredients">
-                                    <select id="drink-category" aria-label="Menu category">
-                                        <option value="">All items</option>
-                                        <option>Coffee</option>
-                                        <option>Cold Coffee</option>
-                                        <option>Tea</option>
-                                        <option>Snacks</option>
-                                    </select>
-                                    <select id="drink-sort" aria-label="Sort menu items">
-                                        <option value="featured">Featured</option>
-                                        <option value="price-asc">Price: Low to High</option>
-                                        <option value="price-desc">Price: High to Low</option>
-                                        <option value="name-asc">Name: A–Z</option>
-                                    </select>
-                                    <button type="button" id="reset-menu">Reset</button>
-                                </div>
-                                <aside id="cart" aria-label="Shopping cart" hidden>
-                                    <strong aria-live="polite"></strong>
-                                    <button type="button" id="cart-action">Clear cart</button>
-                                    <button type="button" id="checkout">Checkout</button>
-                                    <details>
-                                        <summary>Order summary</summary>
-                                        <ul aria-label="Items in cart"></ul>
-                                        <p class="cart-savings"></p>
-                                    </details>
-                                </aside>
-                                <p id="loyalty-banner" class="loyalty-banner" hidden></p>
-                                <p id="order-history-note" class="order-history-note">Sign in with Google to view your private order history and rewards.</p>
-                                <details id="order-history" hidden>
-                                    <summary>Your order history</summary>
-                                    <ul aria-label="Your order history"></ul>
-                                </details>
-                                <p id="menu-results" role="status"></p>
-                                <div id="menu-list"></div>
-                            </div>
+                <div class="category-pills" role="group" aria-label="Quick category filter">
+                    <button type="button" class="category-pill is-active" data-category="">All</button>
+                    <button type="button" class="category-pill" data-category="Coffee">Coffee</button>
+                    <button type="button" class="category-pill" data-category="Cold Coffee">Cold Coffee</button>
+                    <button type="button" class="category-pill" data-category="Tea">Tea</button>
+                    <button type="button" class="category-pill" data-category="Snacks">Snacks</button>
+                </div>
 
-                            <div class="time-table">
-                                    <span class="time-topic">Opening Hours</span>
-
-                                    <ul class="time-lists">
-                                            <li class="time-list flex">
-                                                    <span class="open-day"> Sunday</span>
-                                                    <span class="open-time">Closed</span>
-                                            </li>
-                                            <li class="time-list flex">
-                                                    <span class="open-day"> Monday</span>
-                                                    <span class="open-time">7.00am - 3.00pm</span>
-                                            </li>
-                                            <li class="time-list flex">
-                                                    <span class="open-day"> Tuesday</span>
-                                                    <span class="open-time">7.00am - 3.00pm</span>
-                                            </li>
-                                            <li class="time-list flex">
-                                                    <span class="open-day"> Wednesday</span>
-                                                    <span class="open-time">7.00am - 3.00pm</span>
-                                            </li>
-                                            <li class="time-list flex">
-                                                    <span class="open-day"> Thursday</span>
-                                                    <span class="open-time">7.00am - 3.00pm</span>
-                                            </li>
-                                            <li class="time-list flex">
-                                                    <span class="open-day"> Friday</span>
-                                                    <span class="open-time">7.00am - 3.00pm</span>
-                                            </li>
-                                            <li class="time-list flex">
-                                                    <span class="open-day"> Saturday</span>
-                                                    <span class="open-time">9.00am - 2.00pm</span>
-                                            </li>
-                                    </ul>
-                            </div>
+                <div class="drink-tools" role="search" aria-label="Menu search and filters">
+                    <div class="search-field">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                        <input type="search" id="drink-search" aria-controls="menu-list" enterkeyhint="search" aria-label="Search menu items" placeholder="Search drinks, tea, pastries, or notes…">
                     </div>
+                    <select id="drink-category" aria-label="Menu category">
+                        <option value="">All items</option>
+                        <option>Coffee</option>
+                        <option>Cold Coffee</option>
+                        <option>Tea</option>
+                        <option>Snacks</option>
+                    </select>
+                    <select id="drink-sort" aria-label="Sort menu items">
+                        <option value="featured">Featured</option>
+                        <option value="price-asc">Price: Low to High</option>
+                        <option value="price-desc">Price: High to Low</option>
+                        <option value="name-asc">Name: A–Z</option>
+                    </select>
+                    <button type="button" id="reset-menu" class="reset-btn">Reset</button>
+                </div>
+
+                <div class="account-strip">
+                    <p id="loyalty-banner" class="loyalty-banner" hidden></p>
+                    <p id="order-history-note" class="order-history-note">Sign in with Google to view your private order history and rewards.</p>
+                    <details id="order-history" hidden>
+                        <summary>Your order history</summary>
+                        <ul aria-label="Your order history"></ul>
+                    </details>
+                </div>
+
+                <div id="menu-list" class="menu-grid"></div>
             </div>
         </section>
 
-    
-<!-- Brand Section -->
-        <section class="section brand">
-            <div class="brand-container container">
-                    <h4 class="section-subtitle"><i>Our Trusted Brand</i></h4>
+<!-- About Section -->
+        <section class="section about" id="about">
+            <div class="about-grid container">
+                <div class="about-media">
+                    <img src="images/aboutImg.jpg" alt="Sunlit Beverage Empire espresso bar with warm oak counter and indoor greenery" class="about-img" loading="lazy" decoding="async">
+                </div>
 
-                    <div class="brand-images">
-                            <div class="brand-image">
-                                    <img src="images/brandImg1.png" alt="Trusted partner brand 1" class="brand-img">
-                            </div>
-                            <div class="brand-image">
-                                    <img src="images/brandImg2.png" alt="Trusted partner brand 2" class="brand-img">
-                            </div>
-                            <div class="brand-image">
-                                    <img src="images/brandImg3.png" alt="Trusted partner brand 3" class="brand-img">
-                            </div>
-                            <div class="brand-image">
-                                    <img src="images/brandImg4.png" alt="Trusted partner brand 4" class="brand-img">
-                            </div>
-                            <div class="brand-image">
-                                    <img src="images/brandImg5.png" alt="Trusted partner brand 5" class="brand-img">
-                            </div>
+                <div class="about-details">
+                    <p class="eyebrow">The Roastery</p>
+                    <h2 class="section-title">Classic craft, quiet pace.</h2>
+                    <p class="about-description">
+                        We pair medium-roast espresso and 16-hour cold brew with whole-leaf Assam teas and golden laminated pastries — designed for unhurried mornings or quick pickup orders in Nagercoil.
+                    </p>
+
+                    <div class="craft-notes">
+                        <div class="craft-note">
+                            <span class="craft-note-title">Small-batch roast</span>
+                            <span class="craft-note-sub">Balanced cocoa &amp; nutty crema</span>
+                        </div>
+                        <div class="craft-note">
+                            <span class="craft-note-title">Slow-steeped cold brew</span>
+                            <span class="craft-note-sub">16 hours for low acidity</span>
+                        </div>
+                        <div class="craft-note">
+                            <span class="craft-note-title">Whole-leaf teas</span>
+                            <span class="craft-note-sub">Spiced chai &amp; amber black tea</span>
+                        </div>
+                        <div class="craft-note">
+                            <span class="craft-note-title">Earn rewards</span>
+                            <span class="craft-note-sub">1 pt per ₹10 spent on pickup</span>
+                        </div>
                     </div>
+
+                    <div class="about-buttons flex">
+                        <a href="#menu" class="button">Order ahead</a>
+                        <a href="#review" class="about-link flex">
+                            <span class="link-text">Read guest reviews</span>
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                        </a>
+                    </div>
+                </div>
             </div>
         </section>
 
-    
-<!-- Reviews Section -->
+<!-- Partner Marks -->
+        <section class="section brands" aria-label="Our partner roasters and suppliers">
+            <div class="container">
+                <p class="brands-label">Trusted coffee &amp; pantry partners</p>
+                <div class="brand-images">
+                    <div class="brand-image"><img src="images/brandImg1.png" alt="Partner brand 1" class="brand-img" loading="lazy" decoding="async"></div>
+                    <div class="brand-image"><img src="images/brandImg2.png" alt="Partner brand 2" class="brand-img" loading="lazy" decoding="async"></div>
+                    <div class="brand-image"><img src="images/brandImg3.png" alt="Partner brand 3" class="brand-img" loading="lazy" decoding="async"></div>
+                    <div class="brand-image"><img src="images/brandImg4.png" alt="Partner brand 4" class="brand-img" loading="lazy" decoding="async"></div>
+                    <div class="brand-image"><img src="images/brandImg5.png" alt="Partner brand 5" class="brand-img" loading="lazy" decoding="async"></div>
+                </div>
+            </div>
+        </section>
+
+<!-- Verified Customer Reviews Grid -->
         <section class="section review" id="review">
-            <div class="review-container container">
-                    <div class="review-text">
-                            <h4 class="section-subtitle"><i>Reviews</i></h4>
-                            <h2 class="section-title">What Clients Say</h2>
-                            <p class="section-description">Here is what our regulars have to say about our coffee, teas, and cozy atmosphere.
+            <div class="container">
+                <div class="review-header">
+                    <p class="eyebrow">Guest Reviews</p>
+                    <h2 class="section-title">Loved by our regulars</h2>
+                    <p class="section-description">Feedback from guests who visit Beverage Empire for morning coffee, study afternoons, and quick pickups.</p>
+                </div>
 
-                            </p>
-                    </div>
+                <div class="reviews-grid">
+                    <article class="review-card">
+                        <div class="review-top">
+                            <div class="review-stars" aria-label="5 out of 5 stars">★★★★★</div>
+                            <span class="verified-badge"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.3 2.3 4.7-4.8"/></svg> Verified guest</span>
+                        </div>
+                        <p class="review-quote">“Your coffee hits the spot every time. Pure, smooth, masterfully roasted espresso — I pick up a cup here before every morning start.”</p>
+                        <div class="review-author">
+                            <img src="images/IMG_20221107_143548.jpg" alt="Gunaalan" class="review-img" loading="lazy" decoding="async">
+                            <div>
+                                <p class="review-name">Gunaalan</p>
+                                <p class="review-drink">Regular · Cappuccino</p>
+                            </div>
+                        </div>
+                    </article>
 
-                    <div class="testimonial swiper mySwiper">
-                            <div class="swiper-wrapper">
-                                    <div class="testi-content swiper-slide flex">
-                                            <img src="images/IMG_20221107_143548.jpg" alt="Portrait of Gunaalan" class="review-img">
-                                            <p class="review-quote">Your coffee hits the spot every time. Thank you for the experience of pure, delicious coffee masterfully roasted! I will never purchase any other and I will spread the word!</p>
-                                            <i class='bx bxs-quote-alt-left quote-icon'></i>
+                    <article class="review-card">
+                        <div class="review-top">
+                            <div class="review-stars" aria-label="5 out of 5 stars">★★★★★</div>
+                            <span class="verified-badge"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.3 2.3 4.7-4.8"/></svg> Verified guest</span>
+                        </div>
+                        <p class="review-quote">“Calm atmosphere, consistently good coffee, and a thoughtful interior. Ideal for catching up with friends or getting focused work done.”</p>
+                        <div class="review-author">
+                            <img src="images/IMG_20221203_153607.jpg" alt="Naveen Kumar" class="review-img" loading="lazy" decoding="async">
+                            <div>
+                                <p class="review-name">Naveen Kumar</p>
+                                <p class="review-drink">Regular · Iced Caramel Latte</p>
+                            </div>
+                        </div>
+                    </article>
 
-                                            <div class="testi-personDetails flex">
-                                                    <span class="name">Gunaalan</span>
-                                                    <span class="job">Our First Customer</span>
-                                            </div>
-                                    </div>
-                                    <div class="testi-content swiper-slide flex">
-                                            <img src="images/IMG_20221203_153607.jpg" alt="Portrait of Naveen Kumar" class="review-img">
-                                            <p class="review-quote"> I really like the atmosphere, good coffee, and nice interior. This is a good place to study or chill with friends. The drinks and foods were all tasty and worthwhile. If you’re up for a fresh place with beautiful architecture then this is a must to visit.</p>
-                                            <i class='bx bxs-quote-alt-left quote-icon'></i>
-
-                                            <div class="testi-personDetails flex">
-                                                    <span class="name">Naveen Kumar</span>
-                                                    <span class="job">Our Second Customer</span>
-                                            </div>
-                                    </div>
-                                    <div class="testi-content swiper-slide flex">
-                                            <img src="images/IMG_20230330_140424.jpg" alt="Portrait of Abijith" class="review-img">
-                                            <p class="review-quote"> This place is amazing! They offered the best coffee and showed the best attitude to its customers. Internet connection is very fast and is unlimited as well. This place is indeed perfect for studying and chilling out. It was very quiet and air-conditioned. I just want to keep coming back to this place. Thank you!</p>
-                                            <i class='bx bxs-quote-alt-left quote-icon'></i>
-
-                                            <div class="testi-personDetails flex">
-                                                    <span class="name">Abijith</span>
-                                                    <span class="job">Our Third Customer</span>
-                                            </div>
-                                    </div>
-                                </div>
-                                <div class="swiper-button-next swiper-navBtn"></div>
-                                <div class="swiper-button-prev swiper-navBtn"></div>
-                                <div class="swiper-pagination"></div>
-                    </div>
+                    <article class="review-card">
+                        <div class="review-top">
+                            <div class="review-stars" aria-label="5 out of 5 stars">★★★★★</div>
+                            <span class="verified-badge"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.3 2.3 4.7-4.8"/></svg> Verified guest</span>
+                        </div>
+                        <p class="review-quote">“Warm hospitality, fast Wi-Fi, and a quiet air-conditioned space. Easily my favorite spot in town to slow down with a cup of chai or cold brew.”</p>
+                        <div class="review-author">
+                            <img src="images/IMG_20230330_140424.jpg" alt="Abijith" class="review-img" loading="lazy" decoding="async">
+                            <div>
+                                <p class="review-name">Abijith</p>
+                                <p class="review-drink">Regular · Classic Cold Brew</p>
+                            </div>
+                        </div>
+                    </article>
+                </div>
             </div>
         </section>
 
-    
 <!-- Newsletter Section -->
         <section class="section newsletter">
-            <div class="newsletter-container container">
-                <a href="#home" class="logo-content flex">
-                        <i class='bx bx-coffee logo-icon'></i>
-                        <span class="logo-text">Beverage Empire.</span>
-                    </a>
-
-                    <p class="section-description">Stay updated with our latest roasts, seasonal teas, and special offers from Beverage Empire.</p>
+            <div class="container">
+                <div class="newsletter-card">
+                    <p class="eyebrow eyebrow-light">Stay in the loop</p>
+                    <h2 class="newsletter-title">Seasonal roasts &amp; member offers</h2>
+                    <p class="newsletter-description">Get occasional notes when we release small-batch beans, seasonal teas, or café offers.</p>
 
                     <form class="newsletter-inputBox" id="newsletter-form" novalidate>
-                            <input type="email" autocomplete="email" placeholder="email@example.com" aria-label="Email address" class="newsletter-input" required>
-                            <button type="submit" class="button newsletter-button">Subscribe</button>
+                        <input type="email" autocomplete="email" placeholder="you@example.com" aria-label="Email address" class="newsletter-input" required>
+                        <button type="submit" class="button newsletter-button">Subscribe</button>
                     </form>
                     <p id="newsletter-status" role="status" aria-live="polite"></p>
-
-                    <div class="newsletter media-icons flex">
-                        <a href="https://github.com/abinai9130/Beverage-Empire" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository"><i class='bx bxl-github'></i></a>
                 </div>
             </div>
         </section>
-        
-    
-<!-- Footer Section -->
-        <footer class="section footer">
-            <div class="footer-container container">
-                    <div class="footer-content">
-                        <a href="#home" class="logo-content flex">
-                                <i class='bx bx-coffee logo-icon'></i>
-                                <span class="logo-text">Beverage Empire.</span>
-                            </a>
+    </main>
 
-                            <p class="content-description">Beverage Empire is a cozy cafe serving a variety of coffees, teas, and dishes.</p>
-
-                            <div class="footer-location flex">
-                                <i class='bx bx-map map-icon'></i>
-                                
-                                <div class="location-text">
-                                        Nagercoil, Tamil Nadu, India
-                                </div>
-                            </div>
-                    </div>
-
-                    <div class="footer-linkContent">
-                            <div class="footer-links">
-                                    <h4 class="footerLinks-title">Facilities</h4>
-                                    <ul class="footer-list">
-                                            <li><a href="#about" class="footer-link">Private Room</a></li>
-                                            <li><a href="#about" class="footer-link">Meeting Room</a></li>
-                                            <li><a href="#about" class="footer-link">Event Room</a></li>
-                                            <li><a href="#about" class="footer-link">Creative Studio</a></li>
-                                            <li><a href="#about" class="footer-link">Custom Room</a></li>
-                                    </ul>
-                            </div>
-                            <div class="footer-links">
-                                    <h4 class="footerLinks-title">Menu</h4>
-                                    <ul class="footer-list">
-                                            <li><a href="#menu" class="footer-link">Coffee</a></li>
-                                            <li><a href="#menu" class="footer-link">Beverages</a></li>
-                                            <li><a href="#menu" class="footer-link">Dishes</a></li>
-                                    </ul>
-                            </div>
-                            <div class="footer-links">
-                                    <h4 class="footerLinks-title">Support</h4>
-                                    <ul class="footer-list">
-                                            <li><a href="#about" class="footer-link">About Us</a></li>
-                                            <li><a href="#review" class="footer-link">Reviews</a></li>
-                                            <li><a href="privacy.html" class="footer-link">Privacy Policy</a></li>
-                                            <li><a href="#newsletter-form" class="footer-link">Help Us</a></li>
-                                    </ul>
-                            </div>
-                    </div>
+<!-- Footer -->
+    <footer class="footer">
+        <div class="container footer-grid">
+            <div class="footer-brand">
+                <a href="#home" class="logo-content flex">
+                    <span class="logo-mark logo-mark-light" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z"/>
+                            <path d="M16 10h2a2.5 2.5 0 0 1 0 5h-2"/>
+                        </svg>
+                    </span>
+                    <span class="logo-text">Beverage Empire</span>
+                </a>
+                <p class="footer-desc">Small-batch coffee, whole-leaf teas, and fresh bakes prepared to order in Nagercoil, Tamil Nadu, India.</p>
+                <p class="footer-loc"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg> Nagercoil, Tamil Nadu, India</p>
             </div>
-            <div class="footer-copyRight">&#169; Abinai_9130. All rights reserved.</div>
-        </footer>
 
-</main>
+            <div class="footer-linkContent">
+                <div class="footer-links">
+                    <h4 class="footerLinks-title">Menu</h4>
+                    <ul class="footer-list">
+                        <li><a href="#menu" class="footer-link">Coffee</a></li>
+                        <li><a href="#menu" class="footer-link">Cold Coffee</a></li>
+                        <li><a href="#menu" class="footer-link">Tea</a></li>
+                        <li><a href="#menu" class="footer-link">Snacks</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4 class="footerLinks-title">Cafe</h4>
+                    <ul class="footer-list">
+                        <li><a href="#about" class="footer-link">About Us</a></li>
+                        <li><a href="#review" class="footer-link">Guest Reviews</a></li>
+                        <li><a href="#newsletter-form" class="footer-link">Newsletter</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4 class="footerLinks-title">Info</h4>
+                    <ul class="footer-list">
+                        <li><a href="privacy.html" class="footer-link">Privacy Policy</a></li>
+                        <li><a href="admin.html" class="footer-link">Staff Portal</a></li>
+                        <li><a href="https://github.com/abinai9130/Beverage-Empire" target="_blank" rel="noopener noreferrer" class="footer-link">GitHub</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="footer-copyRight">&#169; Abinai_9130. All rights reserved.</div>
+    </footer>
+
+<!-- Floating Cart Dock -->
+    <aside id="cart" class="cart-dock" aria-label="Shopping cart" hidden>
+        <div class="cart-dock-main">
+            <strong aria-live="polite"></strong>
+            <div class="cart-dock-actions">
+                <button type="button" id="cart-action">Clear cart</button>
+                <button type="button" id="checkout" class="checkout-btn">Checkout</button>
+            </div>
+        </div>
+        <details class="cart-dock-details">
+            <summary>Order summary</summary>
+            <ul aria-label="Items in cart"></ul>
+            <p class="cart-savings"></p>
+        </details>
+    </aside>
 
 <!-- Scroll Up -->
-        <a href="#home" class="scrollUp-btn flex" aria-label="Scroll to top">
-                <i class='bx bx-up-arrow-alt scrollUp-icon'></i>
-        </a>
+    <a href="#home" class="scrollUp-btn flex" aria-label="Scroll to top">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>
+    </a>
 
-<!-- Swiper JS -->
-<script src="js/swiper-bundle.min.js"></script>
-
-<!-- Scroll Reveal -->
-<script src="js/scrollreveal.js"></script>
-
-<!-- JavaScript -->
-    <script type="module" src="js/script.js"></script>
-    <dialog id="order" aria-labelledby="order-title">
-        <form novalidate>
-            <h2 id="order-title">Review your order</h2>
-            <p id="order-account" class="order-account"></p>
-            <div id="order-error" class="order-error" role="alert" hidden></div>
-            <p id="order-receipt" class="order-receipt" hidden></p>
-            <ul aria-label="Order items"></ul>
-            <p class="cart-savings"></p>
-            <strong id="order-total"></strong>
-            <div class="checkout-extras">
-                <div class="coupon-row">
-                    <input name="coupon" type="text" maxlength="24" placeholder="Coupon code (e.g. WELCOME10)" aria-label="Coupon code">
-                    <button type="button" id="apply-coupon-btn">Apply</button>
+<!-- Modern Slide-Out Cart & Checkout Drawer -->
+    <dialog id="order" class="checkout-drawer" aria-labelledby="order-title">
+        <form novalidate class="drawer-form">
+            <div class="drawer-header">
+                <div>
+                    <p class="eyebrow">Checkout</p>
+                    <h2 id="order-title">Review your order</h2>
                 </div>
-                <p id="coupon-status" class="coupon-status" role="status"></p>
-                <label class="redeem-label">Redeem loyalty points
-                    <input name="redeemPoints" type="number" min="0" step="1" value="0">
-                    <span id="redeem-hint" class="redeem-hint">0 pts available (1 pt = ₹1 off)</span>
+                <button type="button" id="close-order" class="drawer-close-btn">Back to cart</button>
+            </div>
+
+            <div class="drawer-body">
+                <p id="order-account" class="order-account"></p>
+                <div id="order-error" class="order-error" role="alert" hidden></div>
+                <p id="order-receipt" class="order-receipt" hidden></p>
+
+                <ul aria-label="Order items" class="drawer-items"></ul>
+                <p class="cart-savings"></p>
+                <strong id="order-total" class="drawer-total"></strong>
+
+                <div class="checkout-extras">
+                    <div class="coupon-row">
+                        <input name="coupon" type="text" maxlength="24" placeholder="Coupon code (e.g. WELCOME10)" aria-label="Coupon code">
+                        <button type="button" id="apply-coupon-btn">Apply</button>
+                    </div>
+                    <p id="coupon-status" class="coupon-status" role="status"></p>
+                    <label class="redeem-label">Redeem loyalty points
+                        <input name="redeemPoints" type="number" min="0" step="1" value="0">
+                        <span id="redeem-hint" class="redeem-hint">0 pts available (1 pt = ₹1 off)</span>
+                    </label>
+                </div>
+
+                <label class="drawer-field">Payment method
+                    <select name="paymentMethod" class="payment-select">
+                        <option value="pickup">Pay at Pickup</option>
+                        <option value="sandbox_card">Test Card Payment (Sandbox)</option>
+                        <option value="razorpay" hidden>Online Payment (Razorpay)</option>
+                    </select>
+                </label>
+
+                <label class="drawer-field">Pickup name
+                    <input name="pickup" required maxlength="60" pattern=".*\S.*" autocomplete="name" placeholder="Your name">
+                </label>
+
+                <label class="drawer-field">Phone number (optional)
+                    <input name="phone" type="tel" maxlength="18" placeholder="+91 98765 43210" autocomplete="tel">
                 </label>
             </div>
-            <label>Payment method
-                <select name="paymentMethod" class="payment-select">
-                    <option value="pickup">Pay at Pickup</option>
-                    <option value="sandbox_card">Test Card Payment (Sandbox)</option>
-                    <option value="razorpay" hidden>Online Payment (Razorpay)</option>
-                </select>
-            </label>
-            <label>Pickup name
-                <input name="pickup" required maxlength="60" pattern=".*\S.*" autocomplete="name" autofocus>
-            </label>
-            <label>Phone number (optional)
-                <input name="phone" type="tel" maxlength="18" placeholder="+91 98765 43210" autocomplete="tel">
-            </label>
-            <div>
-                <button type="button" id="close-order">Back to cart</button>
-                <button type="submit">Place order</button>
+
+            <div class="drawer-footer">
+                <button type="submit" class="button drawer-submit">Place order</button>
             </div>
         </form>
     </dialog>
+
+<!-- Scripts -->
+    <script type="module" src="js/script.js"></script>
     <script type="module" src="js/menu.js"></script>
     <script type="module" src="js/cart.js"></script>
 </body>

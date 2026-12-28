@@ -323,6 +323,12 @@ import { apiUrl } from './api.js';
       ? 'Cart cleared'
       : `Cart · ${calc.units} ${calc.units === 1 ? 'item' : 'items'} · ${money(calc.total)}`;
 
+    const navCartCount = document.querySelector('#nav-cart-count');
+    if (navCartCount) {
+      navCartCount.textContent = String(calc.units);
+      navCartCount.hidden = calc.units === 0;
+    }
+
     if (redeemHint) {
       redeemHint.textContent = `${calc.availablePts} pts available (1 pt = ₹1 off)`;
     }
