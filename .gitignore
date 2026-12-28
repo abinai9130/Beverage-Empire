@@ -17,5 +17,6 @@ Thumbs.db
 
 # JavaScript dependencies and caches
 node_modules/
+dist/
 .npm/
 .parcel-cache/

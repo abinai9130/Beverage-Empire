@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@theme {
+  --color-espresso: #2C1810;
+  --color-espresso-deep: #1E100B;
+  --color-ivory: #FAF7F2;
+  --color-ivory-surface: #FFFFFF;
+  --color-caramel: #B87544;
+  --color-caramel-hover: #9E6034;
+  --color-matcha: #657B58;
+  --color-matcha-dark: #4F6344;
+  --color-latte: #E8D5C0;
+  --color-latte-soft: #F3E8DC;
+  --color-charcoal: #242424;
+  --color-muted: #5C4E45;
+  --color-line: rgba(44, 24, 16, 0.12);
+
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--color-ivory);
+    color: var(--color-charcoal);
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+@keyframes beShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.be-skeleton {
+  background: linear-gradient(90deg, #EFE6DC 25%, #F8F3ED 50%, #EFE6DC 75%);
+  background-size: 200% 100%;
+  animation: beShimmer 1.35s ease-in-out infinite;
+}
+
+/* Native dialog safety so closed dialogs stay hidden and backdrop looks warm & refined */
+dialog#order::backdrop,
+dialog#customize-modal::backdrop {
+  background: rgba(30, 16, 11, 0.56);
+  backdrop-filter: blur(4px);
+}
+
+dialog#order:not([open]),
+dialog#customize-modal:not([open]) {
+  display: none;
+}
+
+dialog#order[open] {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(440px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  border: none;
+  border-left: 1px solid rgba(44, 24, 16, 0.14);
+  background: #FAF7F2;
+  color: #242424;
+  box-shadow: -18px 0 48px rgba(30, 16, 11, 0.24);
+  overflow: hidden;
+}
+
+dialog#customize-modal[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(460px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid rgba(44, 24, 16, 0.14);
+  border-radius: 1.5rem;
+  background: #FAF7F2;
+  color: #242424;
+  box-shadow: 0 24px 64px rgba(30, 16, 11, 0.28);
+  overflow: hidden;
+}

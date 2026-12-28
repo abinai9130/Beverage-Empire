@@ -1624,15 +1624,20 @@ function createApp({
     }
   });
 
-  // ---- Static Routes ----
-  app.use('/site', express.static(SITE_DIR));
-  app.use(express.static(SITE_DIR, { index: false }));
-  app.get('/', (req, res) => res.sendFile(path.join(SITE_DIR, 'index.html')));
-  app.get('/index.html', (req, res) => res.sendFile(path.join(SITE_DIR, 'index.html')));
-  app.get('/privacy', (req, res) => res.sendFile(path.join(SITE_DIR, 'privacy.html')));
-  app.get('/privacy.html', (req, res) => res.sendFile(path.join(SITE_DIR, 'privacy.html')));
-  app.get('/admin', (req, res) => res.sendFile(path.join(SITE_DIR, 'admin.html')));
-  app.get('/admin.html', (req, res) => res.sendFile(path.join(SITE_DIR, 'admin.html')));
+  // ---- Static Routes (prefer Vite build in dist/, fall back to site/) ----
+  const DIST_DIR = path.join(ROOT_DIR, 'dist');
+  const ACTIVE_SITE_DIR = fs.existsSync(path.join(DIST_DIR, 'index.html')) ? DIST_DIR : SITE_DIR;
+  app.use('/site', express.static(ACTIVE_SITE_DIR));
+  if (ACTIVE_SITE_DIR !== SITE_DIR) {
+    app.use('/site', express.static(SITE_DIR));
+  }
+  app.use(express.static(ACTIVE_SITE_DIR, { index: false }));
+  app.get('/', (req, res) => res.sendFile(path.join(ACTIVE_SITE_DIR, 'index.html')));
+  app.get('/index.html', (req, res) => res.sendFile(path.join(ACTIVE_SITE_DIR, 'index.html')));
+  app.get('/privacy', (req, res) => res.sendFile(path.join(ACTIVE_SITE_DIR, 'privacy.html')));
+  app.get('/privacy.html', (req, res) => res.sendFile(path.join(ACTIVE_SITE_DIR, 'privacy.html')));
+  app.get('/admin', (req, res) => res.sendFile(path.join(ACTIVE_SITE_DIR, 'admin.html')));
+  app.get('/admin.html', (req, res) => res.sendFile(path.join(ACTIVE_SITE_DIR, 'admin.html')));
   app.get('/login', (req, res) => res.sendFile(path.join(ROOT_DIR, 'index1.html')));
   app.get('/index1.html', (req, res) => res.sendFile(path.join(ROOT_DIR, 'index1.html')));
   app.get('/style.css', (req, res) => res.sendFile(path.join(ROOT_DIR, 'style.css')));

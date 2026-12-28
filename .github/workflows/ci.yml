@@ -24,6 +24,12 @@ jobs:
       - name: Install dependencies (reproducible lockfile)
         run: npm ci --no-audit --no-fund
 
+      - name: Typecheck TypeScript (React + Vite)
+        run: npm run typecheck
+
+      - name: Build React + Vite frontend
+        run: npm run build
+
       - name: Check JavaScript syntax
         run: npm run check
 
