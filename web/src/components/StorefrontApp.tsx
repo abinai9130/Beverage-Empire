@@ -1386,6 +1386,24 @@ export const StorefrontApp: React.FC = () => {
                         }.`
                     : 'Sign in to track points toward your next ₹100 reward.'}
                 </p>
+
+                {user && (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px] text-latte">
+                    <span className="truncate max-w-[210px]">{user.email || user.displayName}</span>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="font-semibold text-ivory">
+                        {orders.length} {orders.length === 1 ? 'order' : 'orders'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={openOrders}
+                        className="inline-flex items-center gap-1 font-semibold text-caramel hover:text-ivory transition"
+                      >
+                        View orders <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </motion.div>
             </div>
 
