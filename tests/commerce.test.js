@@ -18,3 +18,9 @@ test('percentage discounts round to rupees and respect the promotional cap', () 
   const fixed = { active: true, type: 'fixed', value: 100 };
   assert.equal(commerce.evaluateCoupon(fixed, 65).discount, 65);
 });
+
+test('loyalty rewards count only complete ten-rupee increments', () => {
+  for (const [paid, expected] of [[-10, 0], [0, 0], [9, 0], [10, 1], [29, 2], [30, 3]]) {
+    assert.equal(commerce.computeLoyaltyEarned(paid), expected, String(paid));
+  }
+});
