@@ -165,7 +165,7 @@
                     <div class="menu-content">
                             <div class="menu-items">
                                 <div class="drink-tools" role="search" aria-label="Menu search and filters">
-                                    <input type="search" id="drink-search" aria-label="Search menu items" placeholder="Search menu, category, or ingredients">
+                                    <input type="search" id="drink-search" aria-controls="menu-list" enterkeyhint="search" aria-label="Search menu items" placeholder="Search menu, category, or ingredients">
                                     <select id="drink-category" aria-label="Menu category">
                                         <option value="">All items</option>
                                         <option>Coffee</option>
@@ -329,7 +329,7 @@
                     <p class="section-description">Stay updated with our latest roasts, seasonal teas, and special offers from Beverage Empire.</p>
 
                     <form class="newsletter-inputBox" id="newsletter-form" novalidate>
-                            <input type="email" placeholder="email@example.com" aria-label="Email address" class="newsletter-input" required>
+                            <input type="email" autocomplete="email" placeholder="email@example.com" aria-label="Email address" class="newsletter-input" required>
                             <button type="submit" class="button newsletter-button">Subscribe</button>
                     </form>
                     <p id="newsletter-status" role="status" aria-live="polite"></p>
