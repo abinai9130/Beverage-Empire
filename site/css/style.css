@@ -978,6 +978,7 @@ img{
   align-items: center;
   flex-wrap: wrap;
 }
+#order form > div[hidden], .order-error[hidden], .order-receipt[hidden] { display: none; }
 .drink-tools input, .drink-tools select, #order input {
   padding: 1rem 1.3rem;
   border: 1px solid #d3b9a3;

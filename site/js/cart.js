@@ -70,6 +70,7 @@ import { apiUrl } from './api.js';
   let remoteSyncReady = false;
   let ignoreNextRemoteEcho = false;
   let isSubmittingOrder = false;
+  let isPaymentModalOpen = false;
 
   function computeCartHash(qtyObj) {
     return Object.entries(sanitizeQuantities(qtyObj))
@@ -582,6 +583,7 @@ import { apiUrl } from './api.js';
 
   closeOrder.onclick = () => orderDialog.close();
   orderDialog.onclose = () => {
+    if (isPaymentModalOpen || orderDialog.open) return;
     setError('');
     orderReceipt.hidden = true;
     isSubmittingOrder = false;
@@ -631,45 +633,56 @@ import { apiUrl } from './api.js';
         const initData = await initRes.json().catch(() => ({}));
         if (!initRes.ok) throw new Error(initData.error || 'Could not initialize payment.');
         await loadRazorpayScript();
-        razorpayPayload = await new Promise((resolve, reject) => {
-          let settled = false;
-          let lastFailureReason = '';
-          const rzp = new window.Razorpay({
-            key: initData.keyId || razorpayKeyId,
-            amount: initData.amountPaise,
-            currency: initData.currency,
-            name: 'Beverage Empire',
-            description: 'Cafe order',
-            order_id: initData.gatewayOrderId,
-            prefill: { name: pickupName, email: currentUser.email || '', contact: phone },
-            handler: (resp) => {
-              if (settled) return;
-              settled = true;
-              resolve({
-                razorpayOrderId: resp.razorpay_order_id,
-                razorpayPaymentId: resp.razorpay_payment_id,
-                razorpaySignature: resp.razorpay_signature,
-              });
-            },
-            modal: {
-              ondismiss: () => {
+
+        submitOrderBtn.textContent = 'Waiting for payment…';
+        isPaymentModalOpen = true;
+        if (orderDialog.open) orderDialog.close();
+
+        try {
+          razorpayPayload = await new Promise((resolve, reject) => {
+            let settled = false;
+            let lastFailureReason = '';
+            const rzp = new window.Razorpay({
+              key: initData.keyId || razorpayKeyId,
+              amount: initData.amountPaise,
+              currency: initData.currency,
+              name: 'Beverage Empire',
+              description: 'Cafe order',
+              order_id: initData.gatewayOrderId,
+              prefill: { name: pickupName, email: currentUser.email || '', contact: phone },
+              handler: (resp) => {
                 if (settled) return;
                 settled = true;
-                reject(new Error(lastFailureReason || 'Payment cancelled.'));
+                resolve({
+                  razorpayOrderId: resp.razorpay_order_id,
+                  razorpayPaymentId: resp.razorpay_payment_id,
+                  razorpaySignature: resp.razorpay_signature,
+                });
               },
-            },
-          });
-          if (typeof rzp.on === 'function') {
-            rzp.on('payment.failed', (resp) => {
-              lastFailureReason =
-                resp?.error?.description ||
-                resp?.error?.reason ||
-                'Payment failed. Please try another payment method.';
-              setError(lastFailureReason);
+              modal: {
+                ondismiss: () => {
+                  if (settled) return;
+                  settled = true;
+                  reject(new Error(lastFailureReason || 'Payment cancelled.'));
+                },
+              },
             });
-          }
-          rzp.open();
-        });
+            if (typeof rzp.on === 'function') {
+              rzp.on('payment.failed', (resp) => {
+                lastFailureReason =
+                  resp?.error?.description ||
+                  resp?.error?.reason ||
+                  'Payment failed. Please try another payment method.';
+                setError(lastFailureReason);
+              });
+            }
+            rzp.open();
+          });
+        } finally {
+          isPaymentModalOpen = false;
+          if (!orderDialog.open) orderDialog.showModal();
+        }
+        submitOrderBtn.textContent = 'Verifying payment…';
       }
 
       const res = await authedFetch('/api/orders', {

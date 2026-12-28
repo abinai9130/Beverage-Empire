@@ -576,9 +576,10 @@ async function installOfflineRoutes(context, baseUrl, db, unexpectedExternalRequ
     );
     assert.equal(savedKeyAfterReload?.key, savedKeyBeforeReload.key);
 
-    // Re-open checkout, apply WELCOME10 (10% off ₹500 = −₹50), pay with sandbox card.
+    // Re-open checkout, verify empty #order-error stays hidden, apply WELCOME10, pay with sandbox card.
     await tab1.locator('#checkout').click();
     await tab1.waitForSelector('#order[open]', { timeout: 5000 });
+    assert.equal(await tab1.locator('#order-error').isHidden(), true);
     await tab1.locator('#order input[name="coupon"]').fill('WELCOME10');
     await tab1.locator('#apply-coupon-btn').click();
     await tab1.waitForFunction(
@@ -591,6 +592,7 @@ async function installOfflineRoutes(context, baseUrl, db, unexpectedExternalRequ
     await tab1.locator('#order select[name="paymentMethod"]').selectOption('sandbox_card');
     await tab1.locator('#order button[type="submit"]').click();
     await tab1.waitForSelector('#order-receipt:not([hidden])', { timeout: 5000 });
+    assert.equal(await tab1.locator('#order .checkout-extras').isHidden(), true);
     const receiptText = await tab1.locator('#order-receipt').textContent();
     assert.ok(receiptText.includes('Order ID:'));
     assert.ok(receiptText.includes('Status: confirmed'));
@@ -603,6 +605,63 @@ async function installOfflineRoutes(context, baseUrl, db, unexpectedExternalRequ
       null
     );
     await tab1.locator('#close-order').click();
+
+    // 6b. Razorpay modal suspension regression: #order <dialog> must close before rzp.open()
+    //     so the browser Top Layer never blocks Razorpay's iframe, and reopen on dismiss.
+    const rzpPage = await context.newPage();
+    rzpPage.on('pageerror', (err) => pageErrors.push(err.message));
+    await rzpPage.route(`${baseUrl}/api/config`, async (route) => {
+      const resp = await route.fetch();
+      const json = await resp.json();
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...json, paymentMode: 'razorpay', razorpayKeyId: 'rzp_test_stub' }),
+      });
+    });
+    await rzpPage.route(`${baseUrl}/api/payments/create-order`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          mode: 'razorpay',
+          gatewayOrderId: 'order_stub_top_layer',
+          amount: 500,
+          amountPaise: 50000,
+          currency: 'INR',
+          keyId: 'rzp_test_stub',
+        }),
+      });
+    });
+    await rzpPage.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+    await rzpPage.waitForSelector('.menu-item .quantity button:has-text("Add to cart")', { timeout: 10000 });
+    await rzpPage.locator('.menu-item[data-product-id="cappuccino"] button:has-text("Add to cart")').click();
+    await rzpPage.evaluate(() => {
+      window.__E2E_RZP_STATE__ = { dialogOpenDuringRzp: null };
+      window.Razorpay = function StubRazorpay(opts) {
+        this.open = () => {
+          window.__E2E_RZP_STATE__.dialogOpenDuringRzp = document.querySelector('#order').open;
+          setTimeout(() => opts.modal.ondismiss(), 20);
+        };
+        this.on = () => {};
+      };
+    });
+    await rzpPage.locator('#checkout').click();
+    await rzpPage.waitForSelector('#order[open]', { timeout: 5000 });
+    await rzpPage.locator('#order select[name="paymentMethod"]').selectOption('razorpay');
+    await rzpPage.locator('#order input[name="pickup"]').fill('Test Customer');
+    await rzpPage.locator('#order button[type="submit"]').click();
+    await rzpPage.waitForFunction(
+      () => document.querySelector('#order')?.open && document.querySelector('#order-error')?.textContent.includes('Payment cancelled.'),
+      { timeout: 5000 }
+    );
+    const dialogOpenDuringRzp = await rzpPage.evaluate(() => window.__E2E_RZP_STATE__.dialogOpenDuringRzp);
+    assert.equal(dialogOpenDuringRzp, false, '#order <dialog> must close while Razorpay Checkout is open');
+    assert.equal(await rzpPage.locator('#order-error').isVisible(), true);
+    await rzpPage.close();
+    // Clear the cart item added by rzpPage so later checks stay tidy.
+    await tab1.bringToFront();
+    await tab1.evaluate(() => { localStorage.removeItem('beverage-empire.cart.v2'); });
 
     // Verify stock decremented (30 -> 29) on server.
     const stockAfterOrder = await tab1.evaluate(async () => {
