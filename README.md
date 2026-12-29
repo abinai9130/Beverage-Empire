@@ -109,6 +109,10 @@ npm run test:e2e    # Offline CDN-independent browser E2E suite
 
 To run a single suite while editing, use `node --test tests/commerce.test.js` for pricing and rewards or `node --test tests/integration.test.js` for API behavior. Run `npm test` before submitting changes.
 
+### Browser test setup
+
+Build the frontend first so the browser suite exercises the React storefront. The suite starts its own local server and simulates Firebase and payment interactions. If Chromium is missing, run `npx playwright-core install chromium` and retry `npm run test:e2e`.
+
 ### What the Tests Cover
 - **[`tests/commerce.test.js`](tests/commerce.test.js):** Coupon eligibility, percentage rounding/caps, loyalty accrual, sales averages, New Year daily windows, and inventory alert sorting.
 - **[`tests/integration.test.js`](tests/integration.test.js):** Server-verified pricing, drink customization validation (`Large +₹50` & invalid-option `400`), concurrent idempotent checkouts, atomic stock rollback, Razorpay signature & webhook verification, concurrent duplicate-refund locks, and admin RBAC.
