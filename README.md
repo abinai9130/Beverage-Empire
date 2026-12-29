@@ -103,9 +103,11 @@ Express serves the built React app when `dist/index.html` exists and otherwise f
 npm run typecheck   # TypeScript strict check (tsc --noEmit)
 npm run build       # Vite production build -> dist/
 npm run check       # Node syntax check on backend & legacy modules
-npm test            # 21 unit & full-stack integration tests
+npm test            # commerce and API integration tests
 npm run test:e2e    # Offline CDN-independent browser E2E suite
 ```
+
+To run a single suite while editing, use `node --test tests/commerce.test.js` for pricing and rewards or `node --test tests/integration.test.js` for API behavior. Run `npm test` before submitting changes.
 
 ### What the Tests Cover
 - **[`tests/commerce.test.js`](tests/commerce.test.js):** Coupon eligibility, percentage rounding/caps, loyalty accrual, sales averages, New Year daily windows, and inventory alert sorting.
