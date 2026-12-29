@@ -87,7 +87,11 @@ Use Node.js 22 or later. The [CI workflow](.github/workflows/ci.yml) uses Node.j
    ```
    Open [http://localhost:8080](http://localhost:8080).
 
-   For hot-reloading UI development, run `npm run dev` alongside `npm start` (Vite proxies `/api` to `http://localhost:8080`).
+### Edit the storefront with hot reload
+
+Keep `npm start` running in one terminal. In a second terminal at the repository root, run `npm run dev`. Open the URL Vite prints, usually [localhost:5173](http://localhost:5173).
+
+The [Vite configuration](vite.config.mts) forwards API calls to Express on port 8080. If you change the Express port, update the proxy target too.
 
 ## Testing
 
