@@ -1,10 +1,12 @@
 # Operations: Monitoring, Backups & Live Razorpay Setup
 
-## 1. Automated Uptime Monitoring (Active)
+## 1. Scheduled health checks
 - **GitHub Actions Health Monitor:** [`.github/workflows/health-monitor.yml`](../.github/workflows/health-monitor.yml) checks both:
   - Cloud Run API: `GET /api/health` and `GET /api/config` (`https://beverage-empire-1077813548759.asia-east1.run.app`)
   - GitHub Pages storefront: `https://abinai9130.github.io/Beverage-Empire/`
-- Runs daily at **06:00 UTC (11:30 AM IST)** and on demand via `workflow_dispatch`. GitHub notifies the repository owner if a check fails.
+- Runs daily at **06:00 UTC (11:30 AM IST)** and on demand via `workflow_dispatch`. Delivery of failure alerts depends on GitHub notification settings.
+
+To verify the schedule, open **Actions**, select the health monitor and check the latest scheduled run. If it failed, inspect the failed step to identify the affected service. After recovery, rerun the workflow and confirm both services pass. A daily check can miss shorter outages.
 
 ## 2. Cloud Monitoring Alerts (Requires Upgraded GCP Billing)
 When project `primordial-airship-34flp` is upgraded off Starter Tier, enable Cloud Monitoring and add:
