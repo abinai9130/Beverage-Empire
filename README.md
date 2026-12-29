@@ -93,6 +93,10 @@ Keep `npm start` running in one terminal. In a second terminal at the repository
 
 The [Vite configuration](vite.config.mts) forwards API calls to Express on port 8080. If you change the Express port, update the proxy target too.
 
+### If the storefront looks outdated
+
+Express serves the built React app when `dist/index.html` exists and otherwise falls back to the older `site/` storefront. After editing `web/`, run `npm run build` and restart Express to check the production layout. Make lasting changes in `web/` because Vite replaces the contents of `dist/` on each build.
+
 ## Testing
 
 ```sh
