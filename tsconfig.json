@@ -16,5 +16,5 @@
     "noUnusedParameters": false,
     "types": ["vite/client"]
   },
-  "include": ["web/src", "vite.config.ts"]
+  "include": ["web/src", "vite.config.mts"]
 }

@@ -13,13 +13,27 @@ When project `primordial-airship-34flp` is upgraded off Starter Tier, enable Clo
 - **Latency alert** for p95 request latency > 2 s.
 
 ## 3. Firestore Backups
-Run an on-demand export (requires a GCS bucket and upgraded GCP billing):
+
+**Current verified state (2026-12-29):**
+- Database: `projects/primordial-airship-34flp/databases/beverage-empire-db` (`asia-east1`, `freeTier: true`)
+- Managed backup schedules: **Not accessible / not active** (`gcloud firestore backups schedules list` returned `PERMISSION_DENIED` on Starter Tier token)
+- Point-in-Time Recovery (PITR): **`POINT_IN_TIME_RECOVERY_DISABLED`**
+- Delete protection: **`DELETE_PROTECTION_DISABLED`**
+- GCS backup bucket: **None created** (only the internal Cloud Run source bucket `gs://run-sources-1077813548759-ift-asia-east1/` exists)
+
+Once billing is upgraded on `primordial-airship-34flp`, enable PITR, delete protection, and run a daily backup schedule or export to a dedicated GCS bucket:
 ```sh
+gcloud firestore backups schedules create \
+  --database=beverage-empire-db \
+  --project=primordial-airship-34flp \
+  --recurrence=daily \
+  --retention=14d
+
 gcloud firestore export gs://<backup-bucket>/beverage-empire-$(date +%Y%m%d) \
   --database=beverage-empire-db \
   --project=primordial-airship-34flp
 ```
-Recommended schedule: daily export with a 30-day retention lifecycle rule, plus periodic restore testing into a staging database.
+Recommended: daily export with a 30-day retention lifecycle rule, plus periodic restore testing into a staging database.
 
 ## 4. Enabling Deployed Razorpay Test Mode on Cloud Run
 The current Cloud Run project is on **Starter Tier**, where Secret Manager is disabled, so the deployed backend runs safely in `sandbox` payment mode (`razorpayKeyId: null`). Never store Razorpay secrets in plaintext environment variables.
