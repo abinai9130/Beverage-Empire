@@ -37,6 +37,13 @@ gcloud firestore export gs://<backup-bucket>/beverage-empire-$(date +%Y%m%d) \
 ```
 Recommended: daily export with a 30-day retention lifecycle rule, plus periodic restore testing into a staging database.
 
+### Restore drill
+
+1. Record the source database, backup timestamp and expected recovery point.
+2. Restore to a separate test database with restricted access. Keep production traffic on the original database.
+3. Compare sample order totals, inventory and reward balances against records from the backup period. Keep personal data out of the drill report.
+4. Record elapsed recovery time and discrepancies. Follow the retention policy for the restored copy.
+
 ## 4. Enabling Deployed Razorpay Test Mode on Cloud Run
 The current Cloud Run project is on **Starter Tier**, where Secret Manager is disabled, so the deployed backend runs safely in `sandbox` payment mode (`razorpayKeyId: null`). Never store Razorpay secrets in plaintext environment variables.
 
