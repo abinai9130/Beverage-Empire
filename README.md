@@ -10,6 +10,8 @@ A modern luxury café storefront and staff portal for **Beverage Empire** (Nager
 
 ![Beverage Empire editorial storefront](docs/hero-preview.png)
 
+[Features](#features) · [Local setup](#local-development) · [Tests](#testing) · [Operations](docs/operations.md)
+
 ## Tech Stack
 
 | Layer | Technology |
