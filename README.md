@@ -73,7 +73,7 @@ tests/                                   # Unit, integration, and offline browse
 
 ## Local Development
 
-Requires Node.js 22+ and Chrome/Chromium (for browser E2E tests).
+Use Node.js 22 or later. The [CI workflow](.github/workflows/ci.yml) uses Node.js 22. Check your installation with `node --version` and `npm --version` from the repository root. Only the browser tests require Chrome or Chromium.
 
 1. Install dependencies:
    ```sh
