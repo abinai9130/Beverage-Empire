@@ -120,6 +120,6 @@ Build the frontend first so the browser suite exercises the React storefront. Th
 
 ## Deployment Notes
 
-- **GitHub Pages** builds `dist/` via `.github/workflows/pages.yml` on every push to `main`.
+- **GitHub Pages** rebuilds the static storefront on pushes to `main` that match the [workflow path filters](.github/workflows/pages.yml). Documentation-only edits skip deployment. To rebuild manually, select the Pages deployment workflow under Actions and choose **Run workflow**.
 - **Cloud Run** runs `node server.js` directly with pre-built `dist/` assets (runtime dependencies stay slim: `express` and `firebase-admin`). The current Cloud Run deployment runs safely in `sandbox` payment mode until Secret Manager is enabled for live Razorpay keys.
 - Verify real Google Sign-In and Razorpay Test Mode transactions separately before enabling live commercial payments.
