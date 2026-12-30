@@ -1441,6 +1441,7 @@ export const StorefrontApp: React.FC = () => {
                 <div
                   id="loyalty-card-progress"
                   role="progressbar"
+                  aria-label="Loyalty tier progress"
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={progressPct}
@@ -1545,7 +1546,7 @@ export const StorefrontApp: React.FC = () => {
               {REVIEWS.map((r) => (
                 <article key={r.name} className="flex flex-col rounded-3xl border border-line bg-ivory-surface p-6 shadow-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex text-caramel" aria-label="5 out of 5 stars">
+                    <div className="flex text-caramel" role="img" aria-label="5 out of 5 stars">
                       {[0, 1, 2, 3, 4].map((s) => (
                         <Star key={s} className="h-4 w-4 fill-caramel text-caramel" aria-hidden="true" />
                       ))}

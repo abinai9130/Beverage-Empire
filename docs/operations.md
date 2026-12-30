@@ -5,6 +5,7 @@
   - Cloud Run API: `GET /api/health` and `GET /api/config` (`https://beverage-empire-1077813548759.asia-east1.run.app`)
   - GitHub Pages storefront: `https://abinai9130.github.io/Beverage-Empire/`
 - Runs daily at **06:00 UTC (11:30 AM IST)** and on demand via `workflow_dispatch`. Delivery of failure alerts depends on GitHub notification settings.
+- Verified scheduled runs: [`52541022871`](https://github.com/abinai9130/Beverage-Empire/actions/runs/52541022871) (Dec 29, 2026) and [`52760701910`](https://github.com/abinai9130/Beverage-Empire/actions/runs/52760701910) (Dec 30, 2026) — both `success`.
 
 To verify the schedule, open **Actions**, select the health monitor and check the latest scheduled run. If it failed, inspect the failed step to identify the affected service. After recovery, rerun the workflow and confirm both services pass. A daily check can miss shorter outages.
 

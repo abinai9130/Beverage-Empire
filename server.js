@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const express = require('express');
 const {
   ADMIN_EMAIL,
@@ -1627,6 +1628,45 @@ function createApp({
   // ---- Static Routes (prefer Vite build in dist/, fall back to site/) ----
   const DIST_DIR = path.join(ROOT_DIR, 'dist');
   const ACTIVE_SITE_DIR = fs.existsSync(path.join(DIST_DIR, 'index.html')) ? DIST_DIR : SITE_DIR;
+  const gzipCache = new Map();
+  const GZIP_MIME = {
+    '.js': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.svg': 'image/svg+xml; charset=utf-8',
+  };
+  app.use('/assets', (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const ext = path.extname(req.path);
+    const mimeType = GZIP_MIME[ext];
+    const acceptEnc = String(req.headers['accept-encoding'] || '');
+    if (!mimeType || !/\bgzip\b/i.test(acceptEnc)) return next();
+    const relPath = req.path.replace(/^\/+/, '');
+    const fullPath = path.resolve(ACTIVE_SITE_DIR, 'assets', relPath);
+    if (!fullPath.startsWith(path.resolve(ACTIVE_SITE_DIR, 'assets') + path.sep)) return next();
+    if (!fs.existsSync(fullPath)) return next();
+    try {
+      const stat = fs.statSync(fullPath);
+      if (!stat.isFile()) return next();
+      const cacheKey = `${fullPath}:${stat.mtimeMs}:${stat.size}`;
+      let gz = gzipCache.get(cacheKey);
+      if (!gz) {
+        gz = zlib.gzipSync(fs.readFileSync(fullPath), { level: 6 });
+        if (gzipCache.size > 64) gzipCache.clear();
+        gzipCache.set(cacheKey, gz);
+      }
+      res.setHeader('Content-Type', mimeType);
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Content-Length', String(gz.length));
+      if (req.method === 'HEAD') return res.status(200).end();
+      return res.status(200).send(gz);
+    } catch {
+      return next();
+    }
+  });
+  app.use('/assets', express.static(path.join(ACTIVE_SITE_DIR, 'assets'), { maxAge: '365d', immutable: true }));
+  app.use('/images', express.static(path.join(ACTIVE_SITE_DIR, 'images'), { maxAge: '7d' }));
   app.use('/site', express.static(ACTIVE_SITE_DIR));
   if (ACTIVE_SITE_DIR !== SITE_DIR) {
     app.use('/site', express.static(SITE_DIR));
