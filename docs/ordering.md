@@ -19,3 +19,9 @@ The coupon reduces the subtotal first. Each redeemed point then takes ₹1 off t
 For example, a ₹500 subtotal with a ₹50 coupon and 20 redeemed points leaves ₹430 to pay. At one point per full ₹10 paid, that earns 43 points.
 
 The rewards card shows Bronze below 100 points, Matcha Silver from 100 through 199, and Espresso Gold from 200.
+
+## Repeat an order
+
+Choose **Order again** in your history. Available items join the current bag, and saved drink preferences can replace the current choices for that drink.
+
+If you already have one latte and reorder two, the bag can hold three. If only two are available, the quantity stops at two. Missing or sold-out products are skipped. Review the bag before paying.
