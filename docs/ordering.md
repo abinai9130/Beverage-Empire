@@ -11,3 +11,11 @@ Select **Reset** to clear the filters and return to the featured order. If a tas
 Open the customization controls on a drink card to choose size, sweetness, milk and ice. Snacks skip this step.
 
 Large adds ₹50 per drink. For example, two ₹200 drinks ordered Large cost ₹500 before discounts. The bag keeps one set of preferences per product, so check the options before increasing the quantity.
+
+## Apply rewards
+
+The coupon reduces the subtotal first. Each redeemed point then takes ₹1 off the balance, up to the amount still due.
+
+For example, a ₹500 subtotal with a ₹50 coupon and 20 redeemed points leaves ₹430 to pay. At one point per full ₹10 paid, that earns 43 points.
+
+The rewards card shows Bronze below 100 points, Matcha Silver from 100 through 199, and Espresso Gold from 200.
