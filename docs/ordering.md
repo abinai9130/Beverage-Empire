@@ -25,3 +25,9 @@ The rewards card shows Bronze below 100 points, Matcha Silver from 100 through 1
 Choose **Order again** in your history. Available items join the current bag, and saved drink preferences can replace the current choices for that drink.
 
 If you already have one latte and reorder two, the bag can hold three. If only two are available, the quantity stops at two. Missing or sold-out products are skipped. Review the bag before paying.
+
+## Track pickup or cancel
+
+Look for **Ready** in your order history before collecting your drinks. **Confirmed** means the café has received the order.
+
+To cancel before preparation starts, select **Cancel order** on the confirmed order. If preparation has started, contact the café with the order reference. Keep payment details out of public messages.
