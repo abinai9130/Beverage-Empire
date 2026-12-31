@@ -29,6 +29,8 @@ A modern luxury café storefront and staff portal for **Beverage Empire** (Nager
 
 ## Features
 
+See the [pickup guide](docs/ordering.md) for customization and rewards, or the [staff guide](docs/staff.md) for orders and sales reports. The [two-minute walkthrough](docs/demo-script.md) covers the demo flow.
+
 ### Storefront & Ordering
 - **Editorial Modern Luxury Café UI:** Custom crown-and-cup brand logo (`BrandLogo.tsx`), warm Espresso (`#2C1810`), Ivory (`#FAF7F2`), Caramel (`#B87544`), Matcha (`#657B58`), Latte (`#E8D5C0`), and Charcoal (`#242424`) palette, `Fraunces` + `Plus Jakarta Sans` typography, and an opt-in **Dark Roast theme** toggle.
 - **Product Catalogue:** Live IST store availability popover, scrollable category strip (`All`, `Coffee`, `Cold Coffee`, `Tea`, `Snacks`), full-width mobile search row, sorting, availability indicators (`Available`, `Limited`, `Sold out`), concise tasting notes, subtle seasonal banners, and shimmer skeleton loading.
