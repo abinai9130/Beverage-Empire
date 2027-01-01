@@ -47,3 +47,9 @@ Use a separate Razorpay Test Mode environment for this section. Skip it if only 
 - [ ] Open online checkout and dismiss the provider window before paying. Confirm the bag remains editable and no paid order appears.
 - [ ] Complete one test payment. Match the receipt amount to the captured amount in the provider dashboard.
 - [ ] Cancel the eligible test order once. Check the refund in the provider dashboard and verify that inventory returns to its starting level exactly once.
+
+## Storefront asset refresh
+
+- [ ] Load the Express storefront before deployment. Record the main JavaScript filename from the Network panel.
+- [ ] After a frontend change, reload with caching enabled. Compare the filename with the one in the new build’s `dist/index.html`. Unchanged bundles can retain their names.
+- [ ] Confirm the referenced assets load successfully. If only a hard refresh works, record the HTML cache headers and the old and new filenames for investigation.
