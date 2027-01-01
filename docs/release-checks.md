@@ -33,3 +33,9 @@ Record the commit, browser version, viewport and payment mode. Mark each check *
 - [ ] Sign in with a test account that has a previous order. Open the history in a second tab.
 - [ ] Sign out in the first tab. Check both tabs for lingering pickup details, receipts or loyalty balances.
 - [ ] Sign in with a different test account and use browser Back. Flag any private order details from the first account that reappear.
+
+## Last item in stock
+
+- [ ] In an isolated test catalog, set one product to a single serving. Use separate browser profiles for two test customers.
+- [ ] Add the serving to both bags before the first customer checks out. Complete one simulated purchase and check the second bag.
+- [ ] Verify that the second customer cannot complete another purchase of that serving. Check for one confirmed order and zero remaining stock, then restore the test data.
