@@ -3,3 +3,9 @@
 Use a staging build with test accounts, disposable inventory and simulated payments. Keep real customer data out of screenshots. These checks complement the [automated suite](../README.md#testing).
 
 Record the commit, browser version, viewport and payment mode. Mark each check **passed**, **failed** or **skipped** with a reason. For a failure, include the steps, expected behavior and observed result.
+
+## Mobile navigation and search
+
+- [ ] At 320 and 390 CSS pixels wide, use the bottom menu shortcut. Confirm the sticky header leaves the search field accessible.
+- [ ] Enter a drink name with the on-screen keyboard open. Check that the result and its add button remain reachable by scrolling.
+- [ ] Choose a conflicting category, then select **Reset**. Confirm the complete menu returns without horizontal scrolling.
