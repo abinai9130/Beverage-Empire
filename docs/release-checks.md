@@ -15,3 +15,9 @@ Record the commit, browser version, viewport and payment mode. Mark each check *
 - [ ] Starting at the address bar, use Tab to reach the menu and open drink customization. Check that the focus indicator stays visible.
 - [ ] Move forward and backward through the open dialog. Flag any focus that lands on the page behind it.
 - [ ] Dismiss the dialog and check that keyboard navigation resumes at the drink you were editing.
+
+## Theme changes
+
+- [ ] Switch to Dark Roast, reload in the same browser profile and verify that the choice persists with local storage enabled.
+- [ ] Compare stock labels, disabled buttons and checkout errors in both themes. Verify that the text conveys each state without relying on color.
+- [ ] Restore the original theme before capturing screenshots for comparison.
