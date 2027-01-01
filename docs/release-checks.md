@@ -21,3 +21,9 @@ Record the commit, browser version, viewport and payment mode. Mark each check *
 - [ ] Switch to Dark Roast, reload in the same browser profile and verify that the choice persists with local storage enabled.
 - [ ] Compare stock labels, disabled buttons and checkout errors in both themes. Verify that the text conveys each state without relying on color.
 - [ ] Restore the original theme before capturing screenshots for comparison.
+
+## Bag recovery
+
+- [ ] Open two tabs on the same storefront address. Add two drinks in one tab and a snack in the other, waiting for each update to appear in both.
+- [ ] Record the quantities and total. Select **Clear**, then **Undo** in the same tab before making another edit.
+- [ ] Compare both bags with the recorded values. Reload the second tab and check that the recovered quantities persist.
