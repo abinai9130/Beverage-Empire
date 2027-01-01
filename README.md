@@ -101,6 +101,8 @@ Express serves the built React app when `dist/index.html` exists and otherwise f
 
 ## Testing
 
+Use the [manual release checklist](docs/release-checks.md) to review keyboard navigation, shared devices, checkout and asset refreshes alongside the automated tests.
+
 ```sh
 npm run typecheck   # TypeScript strict check (tsc --noEmit)
 npm run build       # Vite production build -> dist/
