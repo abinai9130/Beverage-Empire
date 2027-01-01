@@ -9,3 +9,9 @@ Record the commit, browser version, viewport and payment mode. Mark each check *
 - [ ] At 320 and 390 CSS pixels wide, use the bottom menu shortcut. Confirm the sticky header leaves the search field accessible.
 - [ ] Enter a drink name with the on-screen keyboard open. Check that the result and its add button remain reachable by scrolling.
 - [ ] Choose a conflicting category, then select **Reset**. Confirm the complete menu returns without horizontal scrolling.
+
+## Keyboard ordering
+
+- [ ] Starting at the address bar, use Tab to reach the menu and open drink customization. Check that the focus indicator stays visible.
+- [ ] Move forward and backward through the open dialog. Flag any focus that lands on the page behind it.
+- [ ] Dismiss the dialog and check that keyboard navigation resumes at the drink you were editing.
