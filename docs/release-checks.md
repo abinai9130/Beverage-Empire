@@ -27,3 +27,9 @@ Record the commit, browser version, viewport and payment mode. Mark each check *
 - [ ] Open two tabs on the same storefront address. Add two drinks in one tab and a snack in the other, waiting for each update to appear in both.
 - [ ] Record the quantities and total. Select **Clear**, then **Undo** in the same tab before making another edit.
 - [ ] Compare both bags with the recorded values. Reload the second tab and check that the recovered quantities persist.
+
+## Shared devices
+
+- [ ] Sign in with a test account that has a previous order. Open the history in a second tab.
+- [ ] Sign out in the first tab. Check both tabs for lingering pickup details, receipts or loyalty balances.
+- [ ] Sign in with a different test account and use browser Back. Flag any private order details from the first account that reappear.
