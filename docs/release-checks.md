@@ -39,3 +39,11 @@ Record the commit, browser version, viewport and payment mode. Mark each check *
 - [ ] In an isolated test catalog, set one product to a single serving. Use separate browser profiles for two test customers.
 - [ ] Add the serving to both bags before the first customer checks out. Complete one simulated purchase and check the second bag.
 - [ ] Verify that the second customer cannot complete another purchase of that serving. Check for one confirmed order and zero remaining stock, then restore the test data.
+
+## Payment handoff
+
+Use a separate Razorpay Test Mode environment for this section. Skip it if only simulated checkout is configured.
+
+- [ ] Open online checkout and dismiss the provider window before paying. Confirm the bag remains editable and no paid order appears.
+- [ ] Complete one test payment. Match the receipt amount to the captured amount in the provider dashboard.
+- [ ] Cancel the eligible test order once. Check the refund in the provider dashboard and verify that inventory returns to its starting level exactly once.
